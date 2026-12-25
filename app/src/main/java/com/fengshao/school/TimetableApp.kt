@@ -1,0 +1,111 @@
+package com.fengshao.school
+
+import android.app.Application
+import android.content.Context
+import android.os.Build
+import androidx.work.Constraints
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import com.fengshao.school.data.ScheduleRepository
+import com.fengshao.school.data.local.ScheduleCache
+import com.fengshao.school.data.log.AppLog
+import com.fengshao.school.data.local.CourseChangeStore
+import com.fengshao.school.data.local.CourseNoteStore
+import com.fengshao.school.data.local.SettingsStore
+import com.fengshao.school.data.xuexitong.XuexitongRepository
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.MutableStateFlow
+import java.time.Duration
+
+/** 手工依赖容器（规模小，不引入 Hilt） */
+class AppContainer(context: Context) {
+    private val appContext = context.applicationContext
+    val settings = SettingsStore(appContext)
+    val cache = ScheduleCache(appContext)
+    val changes = CourseChangeStore(appContext)
+    val notes = CourseNoteStore(appContext)
+    val repository = ScheduleRepository(appContext, settings, cache, changes)
+    val xuexitong = XuexitongRepository(appContext)
+    // 展示本进程内最近的后台同步结果，不改变原任务或持久化结构。
+    val backgroundSyncError = MutableStateFlow<String?>(null)
+}
+
+class TimetableApp : Application() {
+
+    lateinit var container: AppContainer
+        private set
+
+    override fun onCreate() {
+        super.onCreate()
+        AppLog.init(this)
+        AppLog.i(
+            "App",
+            "启动 福信通 ${BuildConfig.VERSION_NAME}(${BuildConfig.VERSION_CODE}) pkg=$packageName " +
+                "android=${Build.VERSION.RELEASE} sdk=${Build.VERSION.SDK_INT} " +
+                "device=${Build.MANUFACTURER} ${Build.MODEL}",
+        )
+        container = AppContainer(this)
+        // 残血版 / 满血版 运行时开关（默认残血版；关于页版本号连点 8 下切换）
+        com.fengshao.school.data.guard.FullMode.init(this)
+        com.fengshao.school.i18n.I18n.init(this)
+        com.fengshao.school.i18n.DynamicTranslator.init(this)
+        // 进程刚起来时把笔记提醒排上：闹钟被系统清掉（强停/重启）后也能恢复
+        // 读的是几十条的小 JSON，仍放后台线程，避免拖慢冷启动首帧
+        Thread { runCatching { com.fengshao.school.notify.NoteReminders.reschedule(this) } }.start()
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // 深浅模式切换：玻璃底图按新配置重绘（进程存活时立即生效）
+        com.fengshao.school.widget.WidgetUpdater.requestUpdateAll(this)
+    }
+}
+
+/** 周期性后台同步：登录态有效时自动拉取最新课表并更新本地缓存 */
+class SyncWorker(
+    context: Context,
+    params: WorkerParameters,
+) : CoroutineWorker(context, params) {
+
+    override suspend fun doWork(): Result {
+        val app = applicationContext as? TimetableApp ?: return Result.failure()
+        val container = app.container
+        val s = runCatching { container.settings.first() }.getOrNull()
+            ?: return Result.retry()
+        if (!s.autoSync || s.account.isBlank() || s.passwordEnc.isBlank()) {
+            return Result.success()
+        }
+        container.backgroundSyncError.value = null
+        return when (val outcome = container.repository.sync()) {
+            is ScheduleRepository.SyncOutcome.Success -> Result.success()
+            is ScheduleRepository.SyncOutcome.Failure -> {
+                container.backgroundSyncError.value = outcome.message
+                if (runAttemptCount < 3) Result.retry() else Result.success()
+            }
+        }
+    }
+}
+
+object SyncScheduler {
+    const val WORK_NAME = "timetable_periodic_sync"
+    const val PERIOD_HOURS = 6L
+
+    fun ensure(context: Context) {
+        val request = PeriodicWorkRequestBuilder<SyncWorker>(Duration.ofHours(PERIOD_HOURS))
+            .setConstraints(
+                Constraints.Builder()
+                    .setRequiredNetworkType(NetworkType.CONNECTED)
+                    .build()
+            )
+            .build()
+        WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+            WORK_NAME,
+            ExistingPeriodicWorkPolicy.KEEP,
+            request,
+        )
+    }
+}

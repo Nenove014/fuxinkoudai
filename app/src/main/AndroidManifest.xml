@@ -1,0 +1,224 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- 保存图片到相册：Android 9 及以下需要写存储权限；10+ 走 MediaStore 无需权限 -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- 笔记提醒是「今晚 20:00」这类分钟级时刻，需要精确闹钟；未授权时自动退化为非精确 -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <!-- 权限页「后台运行」：请求忽略电池优化（弹系统允许后台运行对话框 / 跳电池优化设置） -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
+    <!-- 归寝打卡人脸采集：拍照上传给学工核验 -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+
+    <!-- Android 11+ 包可见性：用于「去学习通」时判断官方 App 是否安装 -->
+    <queries>
+        <package android:name="com.chaoxing.mobile" />
+        <!-- 电费页要判断完美校园是否安装、并拉起它的缴费页 -->
+        <package android:name="com.newcapec.mobile.ncp" />
+        <!-- 微信支付：需要查询宿主应用与微信的包可见性 -->
+        <package android:name="com.tencent.mm" />
+        <!-- 洗衣机微信支付：按悠生活包名校验签名，需可见悠生活 -->
+        <package android:name="com.zhishan.washer" />
+        <!-- 支付宝支付：SDK 需可见支付宝客户端 -->
+        <package android:name="com.eg.android.AlipayGphone" />
+        <!-- 取件身份码直达：判断淘宝 / 拼多多是否安装并拉起其身份码页 -->
+        <package android:name="com.taobao.taobao" />
+        <package android:name="com.xunmeng.pinduoduo" />
+        <intent>
+            <action android:name="net.newcapec.wanxiao.pay.action.main" />
+        </intent>
+    </queries>
+
+    <application
+        android:name=".TimetableApp"
+        android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:enableOnBackInvokedCallback="true"
+        android:localeConfig="@xml/locales_config"
+        android:theme="@style/Theme.Timetable">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Theme.Timetable"
+            android:screenOrientation="portrait">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- 课程笔记提醒的精确闹钟回执（笔记到点发系统通知） -->
+        <receiver
+            android:name=".notify.NoteReminderReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.fengshao.school.NOTE_REMINDER_TICK" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
+        <receiver
+        android:name=".widget.ElecWidgetProvider"
+        android:exported="false"
+        android:label="@string/widget_remaining_elec_label">
+        <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+        <meta-data android:name="android.appwidget.provider" android:resource="@xml/elec_widget_2x2" />
+    </receiver>
+
+        <!-- 毕业倒计时（2×2） -->
+        <receiver
+            android:name=".widget.GraduationWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_graduation_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/graduation_widget_2x2" />
+        </receiver>
+
+        <!-- 生日倒计时（2×2） -->
+        <receiver
+            android:name=".widget.BirthdayWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_birthday_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/birthday_widget_2x2" />
+        </receiver>
+
+        <!-- 今日课程（4×2） -->
+        <receiver
+            android:name=".widget.TodayCoursesWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_today_courses_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/today_courses_widget_4x2" />
+        </receiver>
+
+        <!-- 归寝打卡快捷入口（2×1） -->
+        <receiver
+            android:name=".widget.DormWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_dorm_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/dorm_widget_2x1" />
+        </receiver>
+
+        <!-- 拼多多取件码快捷入口（2×1） -->
+        <receiver
+            android:name=".widget.PickupWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_pickup_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/pickup_widget_2x1" />
+        </receiver>
+
+        <!-- 今日电费（2×2） -->
+        <receiver
+            android:name=".widget.TodayElecWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_today_elec_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/today_elec_widget_2x2" />
+        </receiver>
+
+        <!-- Widget 真机预览 + 一键添加（仅本地数据渲染，无敏感操作） -->
+        <activity
+            android:name=".widget.WidgetPreviewActivity"
+            android:exported="false"
+            android:label="Widget 预览" />
+
+        <!-- 2×2：小尺寸核心 Widget -->
+        <receiver
+            android:name=".widget.Widget2x2Provider"
+            android:exported="false"
+            android:label="@string/widget_2x2_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.appwidget.action.APPWIDGET_OPTIONS_CHANGED" />
+                <action android:name="com.fengshao.school.widget.ALARM_TICK" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/next_class_widget_2x2" />
+        </receiver>
+
+        <!-- 4×2：信息增强 Widget -->
+        <receiver
+            android:name=".widget.Widget4x2Provider"
+            android:exported="false"
+            android:label="@string/widget_4x2_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.appwidget.action.APPWIDGET_OPTIONS_CHANGED" />
+                <action android:name="com.fengshao.school.widget.ALARM_TICK" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/next_class_widget_4x2" />
+        </receiver>
+
+        <!-- 归寝打卡人脸照片临时文件 -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+    </application>
+</manifest>
