@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="420" viewBox="0 0 1280 420">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#EAF8EF"/>
+      <stop offset="0.55" stop-color="#DDF2E7"/>
+      <stop offset="1" stop-color="#F7FAF8"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#4E6EF2"/>
+      <stop offset="1" stop-color="#7B8CFF"/>
+    </linearGradient>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="26"/>
+    </filter>
+  </defs>
+  <rect width="1280" height="420" rx="36" fill="url(#bg)"/>
+  <circle cx="1090" cy="70" r="170" fill="#BFE8CF" opacity="0.55" filter="url(#soft)"/>
+  <circle cx="180" cy="380" r="190" fill="#CDE9F7" opacity="0.5" filter="url(#soft)"/>
+  <circle cx="760" cy="360" r="150" fill="#FFE3C7" opacity="0.42" filter="url(#soft)"/>
+
+  <g transform="translate(84 86)">
+    <rect width="104" height="104" rx="30" fill="#FFFFFF" opacity="0.88"/>
+    <rect x="18" y="18" width="68" height="68" rx="22" fill="url(#accent)"/>
+    <path d="M37 44h30M37 58h30M37 72h18" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round"/>
+  </g>
+
+  <text x="222" y="168" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC',system-ui,sans-serif" font-size="76" font-weight="800" fill="#17201A" letter-spacing="2">福信通</text>
+  <text x="224" y="218" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC',system-ui,sans-serif" font-size="28" fill="#4B5C50">福建信息职业技术学院 · 校园生活聚合应用</text>
+  <text x="224" y="266" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC',system-ui,sans-serif" font-size="24" fill="#6C7F72">课程表 · 电费 · 洗衣机 · 学习通 · 归寝打卡 · 效率工具</text>
+
+  <g transform="translate(222 306)" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC',system-ui,sans-serif" font-size="20" font-weight="600">
+    <rect x="0" y="0" width="98" height="44" rx="22" fill="#FFFFFF" opacity="0.88"/>
+    <text x="49" y="29" text-anchor="middle" fill="#3F6B52">查课表</text>
+    <rect x="114" y="0" width="126" height="44" rx="22" fill="#FFFFFF" opacity="0.88"/>
+    <text x="177" y="29" text-anchor="middle" fill="#4E5F9E">液态玻璃 UI</text>
+    <rect x="256" y="0" width="98" height="44" rx="22" fill="#FFFFFF" opacity="0.88"/>
+    <text x="305" y="29" text-anchor="middle" fill="#8A6A3A">悠生活</text>
+    <rect x="370" y="0" width="114" height="44" rx="22" fill="#FFFFFF" opacity="0.88"/>
+    <text x="427" y="29" text-anchor="middle" fill="#7A5A86">完美校园</text>
+  </g>
+
+  <g transform="translate(1010 84)" opacity="0.92">
+    <rect x="0" y="0" width="180" height="300" rx="34" fill="#FFFFFF" opacity="0.72"/>
+    <rect x="16" y="16" width="148" height="268" rx="24" fill="#F8FBF9"/>
+    <rect x="32" y="38" width="72" height="14" rx="7" fill="#BFE8CF"/>
+    <rect x="32" y="66" width="116" height="10" rx="5" fill="#DCE7E0"/>
+    <rect x="32" y="92" width="52" height="62" rx="14" fill="#DCE8FF"/>
+    <rect x="92" y="92" width="52" height="62" rx="14" fill="#FFE8D8"/>
+    <rect x="32" y="168" width="52" height="72" rx="14" fill="#E7F6EC"/>
+    <rect x="92" y="168" width="52" height="72" rx="14" fill="#EFE7FF"/>
+    <rect x="32" y="252" width="112" height="12" rx="6" fill="#E2EBE5"/>
+  </g>
+</svg>
