@@ -1,3 +1,5 @@
 # 安全策略
 
-本项目不单独维护安全文档，安全说明与使用须知统一见 [README · 使用须知](README.md#使用须知)。
+- 隐私与数据说明见 [PRIVACY.md](PRIVACY.md)。
+- 使用须知、风险提示、无服务器域名清单与自证命令见 [README](README.md)。
+- 发现安全问题或抓到白名单外的域名，请开 [Issue](https://github.com/Nenove014/fuxintong/issues) 或私信 [@Nenove014](https://github.com/Nenove014)。
