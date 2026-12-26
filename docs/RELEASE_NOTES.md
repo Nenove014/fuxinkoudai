@@ -22,3 +22,14 @@
 安装要求：Android 8.0 及以上；Release 包面向 arm64-v8a 设备。
 
 校园服务依赖本机已有的服务账户、设备支持与校园网络环境。
+
+---
+
+## 校验值
+
+- 安装包 `fuxintong-v0.0.1.apk`（92,194,612 字节）SHA-256：`afb46b548f3f57311000351a2ce578908ad0a9927ddb55c8a965feecb41e823c`
+- 签名证书 SHA-256：`22:F6:00:98:90:59:F2:A6:AE:25:A0:07:B4:20:8D:68:60:6C:36:18:C6:1C:42:1F:D2:E5:B2:0B:12:E8:0B:55`
+- 闭源模块 `app/libs/closed.aar`（195,814 字节）SHA-256：`036febac7d5fcdb4739081e3ba98deacbb127e9565c844c0ef849da638794ba9`
+- 包内 `assets/integrity_manifest.txt` 记录的 `classes.dex` SHA-256：`7e603e50115e729eb575615c1e20a36543a568cfb8132f3d28f4cf6492814af5`
+
+> 每次发版都会在本节更新以上四个值；核对方法见 README「自证清单」。
