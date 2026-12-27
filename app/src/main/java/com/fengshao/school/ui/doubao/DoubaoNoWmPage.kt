@@ -125,9 +125,9 @@ fun DoubaoNoWmPage(
             if (fail == 0) {
                 setMsg(
                     I18n.tri(
-                        "已保存 $ok 张到相册（Pictures/福信通）",
-                        "Saved $ok image(s) to Pictures/福信通",
-                        "บันทึก $ok ภาพลงอัลบั้มแล้ว (Pictures/福信通)",
+                        "已保存 $ok 张到相册（Pictures/福信口袋）",
+                        "Saved $ok image(s) to Pictures/福信口袋",
+                        "บันทึก $ok ภาพลงอัลบั้มแล้ว (Pictures/福信口袋)",
                     )
                 )
                 Toast.makeText(context, "已保存 $ok 张到相册", Toast.LENGTH_SHORT).show()
@@ -284,7 +284,7 @@ fun DoubaoNoWmPage(
                 )
                 OutlinedTextField(
                     value = link,
-                    onValueChange = { link = it },
+                    onValueChange = { link = it.take(500) },
                     modifier = Modifier.fillMaxWidth(),
                     placeholder = {
                         Text(

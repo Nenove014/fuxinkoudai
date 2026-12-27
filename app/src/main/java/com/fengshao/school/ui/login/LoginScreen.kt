@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fengshao.school.ui.MainViewModel
+import com.fengshao.school.ui.welcome.WelcomeFieldFocusTracker
 import com.fengshao.school.ui.theme.BrandGreen
 import com.fengshao.school.ui.theme.BrandGreenSoft
 import com.fengshao.school.ui.glass.liquidGlassPanel
@@ -153,7 +154,7 @@ internal fun TeachingLoginForm(viewModel: MainViewModel, submitLabel: String = I
             singleLine = true,
             shape = RoundedCornerShape(14.dp),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().then(WelcomeFieldFocusTracker()),
             colors = focusColors(),
         )
 
@@ -176,7 +177,7 @@ internal fun TeachingLoginForm(viewModel: MainViewModel, submitLabel: String = I
                         .clickable { showPassword = !showPassword },
                 )
             },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().then(WelcomeFieldFocusTracker()),
             colors = focusColors(),
         )
         Text(

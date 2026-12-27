@@ -203,7 +203,7 @@ fun ScheduleScreen(viewModel: MainViewModel, xuexitongModel: XuexitongViewModel)
     var askLogout by remember { mutableStateOf(false) }
     // 画布排课模式：复用主课表本身做编辑器（不是再弹一个填表抽屉）
     var arrange by remember { mutableStateOf<ArrangeState?>(null) }
-    // ---- 课程页右侧六栏抽屉：0 课表（默认） / 1 通知中心 / 2 取件身份码 / 3 豆包无水印 / 4 抖音无水印 / 5 归寝打卡 ----
+    // ---- 课程页右侧五栏抽屉：0 课表（默认） / 1 通知中心 / 2 取件身份码 / 3 豆包无水印 / 4 抖音无水印 ----
     // 进度以「页」为单位：0=课表；向左滑时后续栏从右侧滑入，向右滑回上一栏。
     val drawerProgress = remember { Animatable(0f) }
     val drawerScope = rememberCoroutineScope()
@@ -212,7 +212,7 @@ fun ScheduleScreen(viewModel: MainViewModel, xuexitongModel: XuexitongViewModel)
     var activePage by remember { mutableIntStateOf(0) }
     val maxDrawerPage = 5
     // 抽屉各栏按需组合：只有真正滑到过（含拖动露头）的栏才创建，
-    // 避免进入课表页时一次性把 6 个页面全部组合出来造成切页卡顿
+    // 避免进入课表页时一次性把 5 个页面全部组合出来造成切页卡顿
     val visitedPanes = remember { mutableStateListOf(0) }
     fun markPaneVisited(index: Int) {
         for (i in 0..index.coerceIn(0, maxDrawerPage)) {
@@ -317,13 +317,6 @@ fun ScheduleScreen(viewModel: MainViewModel, xuexitongModel: XuexitongViewModel)
         if (state.openNoticesRequested) {
             animateDrawerTo(1)
             viewModel.consumeOpenNotices()
-        }
-    }
-    // 归寝打卡小组件点击 → 直接滑到第六栏（归寝打卡）
-    LaunchedEffect(state.openDormRequested) {
-        if (state.openDormRequested) {
-            animateDrawerTo(5)
-            viewModel.consumeOpenDorm()
         }
     }
     LaunchedEffect(xuexitong.loggedIn, xuexitong.sessionExpired) {
@@ -802,18 +795,16 @@ fun ScheduleScreen(viewModel: MainViewModel, xuexitongModel: XuexitongViewModel)
             )
         }
 
-        // ---- 第六栏：归寝打卡（按数字福信晚归寝打卡流程实现；从右侧滑入）----
-        // 仅当前页或正在滑出时组合，避免进主页就初始化归寝页/弹权限/扫描 BLE
-        val dormPaneVisible = 5 in visitedPanes && (activePage == 5 || drawerProgress.value > 4f)
-        if (dormPaneVisible) Box(
+        // ---- 第六栏：课程表洞察（课程异动 + 课表统计；从抽拉卡片进入）----
+        if (5 in visitedPanes) Box(
             Modifier
                 .fillMaxSize()
                 .graphicsLayer { translationX = (5f - drawerProgress.value) * pageWidthPx }
         ) {
-            com.fengshao.school.ui.dorm.DormCheckInPage(
+            com.fengshao.school.ui.discover.DiscoverScreen(
+                viewModel,
                 headerModifier = drawerDragModifier,
                 onMenuClick = { menuOpen = true },
-                active = scheduleActive && activePage == 5,
             )
         }
 

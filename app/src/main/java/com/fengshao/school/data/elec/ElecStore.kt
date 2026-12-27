@@ -84,11 +84,7 @@ class ElecStore(context: Context) {
         }
     }
 
-    /**
-     * 设备指纹。完美校园服务端按 deviceId 判定「新设备」并触发短信二次验证；
-     * 只要首次养熟后固定复用同一个值，之后即可纯密码免验证码登录。
-     * 因此这里生成一次后永久持久化，绝不每次随机。
-     */
+    /** 设备指纹：生成一次后永久持久化，保持登录态稳定。 */
     fun deviceId(): String {
         val cur = prefs.getString("device_id", null)
         if (!cur.isNullOrBlank()) return cur
@@ -105,11 +101,7 @@ class ElecStore(context: Context) {
         touchActive()
     }
 
-    /**
-     *
-     * 把它当房间名存下来会让界面显示成「房间：剩余电量」。遇到这种标签就退回用 roomverify
-     * 尾段的房间号（如 1-8--60-1378 → 1378）当房间名。
-     */
+    /** 房间名兜底：服务端返回的描述标签不可用时退回验证串尾段的房间号。 */
     private fun sanitizeRoomDesc(desc: String, verify: String): String {
         val d = desc.trim()
         if (d.isNotBlank() && d != "剩余电量" && d != "电量") return d
@@ -117,15 +109,7 @@ class ElecStore(context: Context) {
         return tail.ifBlank { verify.trim() }
     }
 
-    /**
-     * 学号（云缴费 idserial）。
-     *
-     *
-     * 而云缴费网关的用户体系是支付宝 openid，福信通的完美校园 token 不在其内，
-     * 因此 smallProgramUserAuth 一律返回「用户不存在」，学号无法从网关查回。
-     * 这里独立持久化一份：优先自动取教务登录账号（同一个人的学号），
-     * 取不到时让用户在电费页填一次，之后永久复用。
-     */
+    /** 学号（云缴费 idserial）：网关查不回，独立持久化，优先取教务登录账号，取不到时让用户填一次。 */
     fun idserial(): String = prefs.getString("idserial", "").orEmpty()
 
     fun saveIdserial(v: String) {

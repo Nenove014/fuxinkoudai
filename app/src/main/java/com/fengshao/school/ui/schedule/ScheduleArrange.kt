@@ -333,7 +333,7 @@ fun ArrangeTopBar(onExit: () -> Unit) {
             Modifier
                 .size(7.dp)
                 .clip(CircleShape)
-                .background(Color(0xFF9AE6B4))
+                .background(if (IsDark) Color(0xFF4CC38A) else Color(0xFF9AE6B4))
         )
         Spacer(Modifier.width(8.dp))
         Text(

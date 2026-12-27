@@ -62,7 +62,7 @@ object LogExporter {
         val now = LocalDateTime.now()
         val date = now.toLocalDate()
         val stamp = now.format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"))
-        val fileName = "fuxintong-log-$stamp.txt"
+        val fileName = "fuxinkoudai-log-$stamp.txt"
         return try {
             AppLog.i("LogExport", "开始导出当天日志 date=$date fileName=$fileName")
             val content = buildReport(app, date, now)
@@ -91,7 +91,7 @@ object LogExporter {
 
     private fun buildReport(context: Context, date: LocalDate, now: LocalDateTime): String {
         val sb = StringBuilder()
-        sb.appendLine("福信通 使用日志")
+        sb.appendLine("福信口袋 使用日志")
         sb.appendLine("========================================")
         sb.appendLine("导出时间：${now.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"))}")
         sb.appendLine("日志日期：$date")

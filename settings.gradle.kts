@@ -33,7 +33,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Fuxintong"
+rootProject.name = "Fuxinkoudai"
 include(":app")
 // 闭源协议模块：仅完整开发树存在源码；公开快照改用 app/libs/closed.aar
 if (file("closed/build.gradle.kts").exists()) {

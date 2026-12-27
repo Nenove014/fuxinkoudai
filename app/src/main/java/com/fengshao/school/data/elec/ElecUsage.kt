@@ -125,8 +125,15 @@ class ElecUsageStore(context: Context) {
                 val prevDay = Instant.ofEpochMilli(prev.at).atZone(zone).toLocalDate()
                 val curDay = Instant.ofEpochMilli(cur.at).atZone(zone).toLocalDate()
                 val gap = ChronoUnit.DAYS.between(prevDay, curDay).toInt()
-                if (gap <= 1) {
+                if (gap <= 1 && prevDay == curDay) {
                     addUsage(curDay, drop)
+                } else if (gap == 1) {
+                    // 跨午夜的一对读数：按时间比例把用量拆到前后两天
+                    val midnight = curDay.atStartOfDay(zone).toInstant().toEpochMilli()
+                    val span = (cur.at - prev.at).coerceAtLeast(1L)
+                    val frac = ((midnight - prev.at).toDouble() / span).coerceIn(0.0, 1.0)
+                    addUsage(prevDay, drop * frac)
+                    addUsage(curDay, drop * (1 - frac))
                 } else {
                     val each = drop / gap
                     for (k in 1..gap) addUsage(curDay.minusDays((gap - k).toLong()), each)

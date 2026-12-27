@@ -44,7 +44,7 @@ class TimetableApp : Application() {
         AppLog.init(this)
         AppLog.i(
             "App",
-            "启动 福信通 ${BuildConfig.VERSION_NAME}(${BuildConfig.VERSION_CODE}) pkg=$packageName " +
+            "启动 福信口袋 ${BuildConfig.VERSION_NAME}(${BuildConfig.VERSION_CODE}) pkg=$packageName " +
                 "android=${Build.VERSION.RELEASE} sdk=${Build.VERSION.SDK_INT} " +
                 "device=${Build.MANUFACTURER} ${Build.MODEL}",
         )

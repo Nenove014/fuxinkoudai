@@ -124,6 +124,9 @@ class WasherViewModel(application: Application) : AndroidViewModel(application) 
     /** 倒计时代际号：取消/重启都会自增，旧协程尾部据此判断自己是否已过期 */
     private var washTimerGen = 0
     private var payPollJob: Job? = null
+    /** 下单/支付发起的同步互斥门：杜绝快速双击在「校验通过→runAction 置 busy」窗口内重复下单 */
+    private val payGate = java.util.concurrent.atomic.AtomicBoolean(false)
+    private var smsTimerJob: Job? = null
     /** 贯穿单笔支付全链路的 flowId，导出日志时可按它筛选 */
     @Volatile
     private var payFlowId: String = ""
@@ -155,6 +158,8 @@ class WasherViewModel(application: Application) : AndroidViewModel(application) 
             washTimerGen += 1
             washTimerJob?.cancel()
             washTimerJob = null
+            smsTimerJob?.cancel()
+            smsTimerJob = null
             activeWashImei = ""
             activeWashDeviceName = ""
             WasherTimerNotifier.clear(getApplication())
@@ -275,13 +280,7 @@ class WasherViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    /**
- * 点「发送验证码」。
- *
- * 服务端强制要求图形验证码（不带上直接回「请输入图片验证码」），但界面上
- * 不该同时摆两个验证码框，所以这里只负责校验手机号并弹出人机校验窗，
- * 真正的发送在 confirmCaptcha() 里完成。
- */
+    /** 点「发送验证码」：只校验手机号并弹出人机校验窗，真正发送在 confirmCaptcha()。 */
     fun sendSms() {
         val s = _state.value
         if (s.smsSeconds > 0 || s.sendingSms) return
@@ -313,8 +312,9 @@ class WasherViewModel(application: Application) : AndroidViewModel(application) 
                 _state.update {
                     it.copy(sendingSms = false, captchaCode = "", captchaImage = "", smsSeconds = 60)
                 }
-                // 倒计时独立跑，不占 sendingSms，避免按钮锁死
-                viewModelScope.launch {
+                // 倒计时独立跑，不占 sendingSms，避免按钮锁死；保留引用便于登出时取消
+                smsTimerJob?.cancel()
+                smsTimerJob = viewModelScope.launch {
                     while (_state.value.smsSeconds > 0) {
                         delay(1000)
                         _state.update { st -> st.copy(smsSeconds = (st.smsSeconds - 1).coerceAtLeast(0)) }
@@ -386,16 +386,20 @@ class WasherViewModel(application: Application) : AndroidViewModel(application) 
     /** 刷新用户信息 + 设备列表 */
     fun refresh() { if (token.isNotBlank()) runAction { refreshAll() } }
 
+    /** 服务器设备列表合并本机状态：手动添加的保留、本机移除的隐藏（都按 imei 记录） */
+    private fun mergeDevices(remoteRaw: List<WasherDevice>): List<WasherDevice> {
+        val removed = runCatching { store.removedImeis() }.getOrDefault(emptySet())
+        val added = runCatching { store.addedDevices() }.getOrDefault(emptyList())
+        return (remoteRaw + added.filter { a -> remoteRaw.none { it.imei == a.imei } })
+            .filter { it.imei.isNotBlank() && it.imei !in removed }
+    }
+
     private suspend fun refreshAll() {
         val currentToken = token
         if (currentToken.isBlank()) return
         val user = withContext(Dispatchers.IO) { runCatching { api.userInfo(currentToken) }.getOrNull() }
         val remoteRaw = withContext(Dispatchers.IO) { api.devices(currentToken) }
-        // 手动添加的设备保留、本机移除的设备隐藏（都按 imei 记录）
-        val removed = runCatching { store.removedImeis() }.getOrDefault(emptySet())
-        val added = runCatching { store.addedDevices() }.getOrDefault(emptyList())
-        val remote = (remoteRaw + added.filter { a -> remoteRaw.none { it.imei == a.imei } })
-            .filter { it.imei.isNotBlank() && it.imei !in removed }
+        val remote = mergeDevices(remoteRaw)
         // 上次「已支付但启动未确认」的订单：重开 App 后恢复到该设备并亮出「立即启动」兜底
         val pending = runCatching { store.pendingOrder() }.getOrNull()
         val pendingUsable = pending != null && pending.second.isNotBlank() && remote.any { it.imei == pending.second }
@@ -627,23 +631,24 @@ class WasherViewModel(application: Application) : AndroidViewModel(application) 
         if (s.busy) return
         if (s.pendingStart) return message(I18n.t(R.string.i18n_1262))
         if (s.payChecking) return message(I18n.t(R.string.i18n_1263))
-        // 未支付订单重试：设备「待支付」时复用本机保留的同一订单继续支付，最多 3 次
+        // 同步互斥门：校验与 runAction 之间不再留窗口
+        if (!payGate.compareAndSet(false, true)) return
+        try {
+        // 未支付订单重试：设备「待支付」时优先复用本机保留的同一订单继续支付（最多 3 次）；
+        // 本机没有可复用的订单（换了模式/换了设备/订单丢失）时按官方行为直接再下一笔，
+        // 用户支付哪一笔就用哪一笔启动，不再拦着换模式重新下单。
         val waitPay = device.state == WasherState.WAIT_PAY
         val storedUnpaid = runCatching { store.unpaidOrder() }.getOrNull()
-        val retryOrder = if (waitPay && storedUnpaid != null && storedUnpaid.second == device.imei) storedUnpaid.first else ""
-        if (waitPay) {
-            if (retryOrder.isBlank()) return message(I18n.tri(
-                "设备有待支付订单，请稍后刷新设备状态再试",
-                "The device has an unpaid order. Refresh the device state and try again later.",
-                "อุปกรณ์มีคำสั่งซื้อที่ยังไม่ชำระ กรุณารีเฟรชสถานะแล้วลองใหม่",
-            ))
+        val retryOrder = if (waitPay && storedUnpaid != null && storedUnpaid.second == device.imei &&
+            store.unpaidMode(storedUnpaid.first) == mode.modelCode) storedUnpaid.first else ""
+        if (waitPay && retryOrder.isNotBlank()) {
             val tried = runCatching { store.unpaidAttempts(retryOrder) }.getOrDefault(0)
             if (tried >= MAX_PAY_RETRY) return message(I18n.tri(
                 "支付未成功已尝试 3 次，订单超时后设备会自动释放，请稍后刷新再试",
-                "Payment did not complete after 3 attempts. The device will be released once the order expires; please refresh later.",
-                "ชำระเงินไม่สำเร็จ 3 ครั้ง อุปกรณ์จะว่างเมื่อคำสั่งซื้อหมดอายุ กรุณารีเฟรชภายหลัง",
+                "Payment failed after 3 tries; the order will expire soon. Refresh later.",
+                "ชำระเงินไม่สำเร็จ 3 ครั้ง ออเดอร์จะหมดอายุเร็ว ๆ นี้ โปรดรีเฟรชภายหลัง",
             ))
-        } else if (!device.available) {
+        } else if (!waitPay && !device.available) {
             return message("设备当前${device.stateName}，无法下单")
         }
         if (mode.price <= 0.0) {
@@ -686,7 +691,7 @@ class WasherViewModel(application: Application) : AndroidViewModel(application) 
                 "retry" to retryOrder.isNotBlank(),
             )
             // 外部收银台（微信/支付宝）下单后先记为未支付订单，用户取消/切走回来后还能继续支付同一笔
-            if (channel >= 0) runCatching { store.saveUnpaidOrder(orderNo, imei) }
+            if (channel >= 0) runCatching { store.saveUnpaidOrder(orderNo, imei, mode.modelCode) }
 
             if (channel < 0) {
                 // 查单若暂时还是 0（刚扣款尚未同步），不直接判失败，转入轮询继续确认，
@@ -751,7 +756,7 @@ class WasherViewModel(application: Application) : AndroidViewModel(application) 
                     } else {
                         // 微信：只发 intent，很快，主线程即可
                         launched = withContext(Dispatchers.Main) {
-                            val json = JSONObject(payData)
+                            val json = runCatching { JSONObject(payData) }.getOrElse { throw java.io.IOException(I18n.t(R.string.i18n_1268)) }
                             val p = com.fengshao.school.data.pay.WxPayLauncher.WxPayParams(
                                 appId = json.optString("appid"),
                                 partnerId = json.optString("partnerid").ifBlank { json.optString("mchid") },
@@ -811,13 +816,9 @@ class WasherViewModel(application: Application) : AndroidViewModel(application) 
                     val attempts = runCatching { store.bumpUnpaidAttempts(orderNo) }.getOrDefault(0)
                     val remain = (MAX_PAY_RETRY - attempts).coerceAtLeast(0)
                     val base = launchError ?: I18n.t(R.string.i18n_1272)
-                    val msg = if (remain > 0) base + I18n.tri(
-                        "（可重试，还剩 $remain 次）",
-                        " ($remain retries left)",
-                        " (ลองใหม่ได้อีก $remain ครั้ง)",
-                    ) else I18n.tri(
+                    val msg = if (remain > 0) base else I18n.tri(
                         "支付未成功（已尝试 3 次），设备未支付暂不可用；订单超时后会自动释放，请稍后刷新再试",
-                        "Payment not completed after 3 attempts. The device stays unavailable for now; the order will expire and release it — refresh later.",
+                        "Payment failed after 3 tries. The order will expire and release the device — refresh later.",
                         "ชำระเงินไม่สำเร็จ 3 ครั้ง อุปกรณ์จะว่างเมื่อคำสั่งซื้อหมดอายุ กรุณารีเฟรชภายหลัง",
                     )
                     _state.update {
@@ -833,8 +834,9 @@ class WasherViewModel(application: Application) : AndroidViewModel(application) 
             // 刷新余额与设备状态
             val user = withContext(Dispatchers.IO) { runCatching { api.userInfo(currentToken) }.getOrNull() }
             val remote = withContext(Dispatchers.IO) { runCatching { api.devices(currentToken) }.getOrNull() }
-            _state.update { it.copy(user = user ?: it.user, devices = remote ?: it.devices) }
+            _state.update { it.copy(user = user ?: it.user, devices = remote?.let { r -> mergeDevices(r) } ?: it.devices) }
         }
+        } finally { payGate.set(false) }
     }
 
     // ---------------- 洗衣历史清单 ----------------
@@ -892,6 +894,17 @@ class WasherViewModel(application: Application) : AndroidViewModel(application) 
         }
         store.addRemovedImei(imei)
         store.removeAddedDevice(imei)
+        // 待支付设备移除时同步清掉本机保留的未支付订单，避免留下孤儿记录
+        if (dev.state == WasherState.WAIT_PAY) {
+            runCatching { store.clearUnpaidOrder() }
+        }
+        // 该设备落盘的未支付/待启动订单一并清掉，避免留孤儿订单（重加设备前无法恢复也无法释放）
+        runCatching { store.unpaidOrder() }.getOrNull()?.let { (no, dev) ->
+            if (dev == imei) runCatching { store.clearUnpaidOrder() }
+        }
+        runCatching { store.pendingOrder() }.getOrNull()?.let { (no, dev) ->
+            if (dev == imei) runCatching { store.clearPendingOrder() }
+        }
         val remaining = s.devices.filter { it.imei != imei }
         val changed = s.selectedImei == imei
         val newSelected = if (changed) remaining.firstOrNull()?.imei.orEmpty() else s.selectedImei
@@ -964,13 +977,7 @@ class WasherViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    /**
-     * 轮询支付结果（微信/支付宝是外部唤起，拿不到 SDK 回调，只能查单）。
-     *
-     *
-     * - 支付成功：提示「支付成功」并等待服务端自动启动（与原 App 一致，不用手动点）；
-     * - 60 秒内仍 0：提示未检测到，保留订单号，可点「我已完成支付」继续查。
-     */
+    /** 轮询支付结果（外部唤起拿不到 SDK 回调，只能查单）：成功即提示并等服务端自动启动；60 秒仍 0 则保留订单号可手动再查。 */
     private fun pollPayResult(
         orderNo: String,
         channel: Int,
@@ -983,11 +990,12 @@ class WasherViewModel(application: Application) : AndroidViewModel(application) 
         val fid = payFlowId.ifBlank { orderNo }
         Log.event("WasherPay", "poll_start", "flowId" to fid, "orderNo" to orderNo, "channel" to channel)
         payPollJob = viewModelScope.launch {
+            val startToken = token
             var waited = 0
             while (waited < 60) {
                 delay(2000)
                 waited += 2
-                if (token.isBlank()) return@launch
+                if (token.isBlank() || token != startToken) return@launch // 切号后立即停止，避免旧订单串号查单
                 if (queryPayState(orderNo) == 1) {
                     Log.event("WasherPay", "poll_paid", "flowId" to fid, "orderNo" to orderNo, "waitedSec" to waited)
                     onPaySuccess(orderNo, imei, deviceName, minutes, bleCapable)
@@ -997,9 +1005,7 @@ class WasherViewModel(application: Application) : AndroidViewModel(application) 
             Log.event("WasherPay", "poll_timeout", "flowId" to fid, "orderNo" to orderNo, "channel" to channel)
             val attempts = runCatching { store.bumpUnpaidAttempts(orderNo) }.getOrDefault(0)
             val remain = (MAX_PAY_RETRY - attempts).coerceAtLeast(0)
-            val msg = if (remain > 0) I18n.t(R.string.i18n_1278) + I18n.tri(
-                "（可重试，还剩 $remain 次）", " ($remain retries left)", " (ลองใหม่ได้อีก $remain ครั้ง)",
-            ) else I18n.tri(
+            val msg = if (remain > 0) I18n.t(R.string.i18n_1278) else I18n.tri(
                 "支付未成功（已尝试 3 次），设备未支付暂不可用；订单超时后会自动释放，请稍后刷新再试",
                 "Payment not completed after 3 attempts. The device stays unavailable for now; the order will expire and release it — refresh later.",
                 "ชำระเงินไม่สำเร็จ 3 ครั้ง อุปกรณ์จะว่างเมื่อคำสั่งซื้อหมดอายุ กรุณารีเฟรชภายหลัง",
@@ -1023,8 +1029,14 @@ class WasherViewModel(application: Application) : AndroidViewModel(application) 
         val orderNo = s.orderNo
         if (orderNo.isBlank()) return
         if (s.payChecking) return
-        val imei = s.selectedImei.ifBlank { s.device?.imei ?: "" }
-        val deviceName = s.device?.deviceName.orEmpty().ifBlank { s.device?.location.orEmpty() }
+        // 优先用落盘订单绑定的 imei，防止支付期间切换设备后把启动指令发错设备
+        val storedOrder = runCatching { store.unpaidOrder() }.getOrNull()
+            ?: runCatching { store.pendingOrder() }.getOrNull()
+        val imei = storedOrder?.takeIf { it.first == orderNo && it.second.isNotBlank() }?.second
+            ?: s.selectedImei.ifBlank { s.device?.imei ?: "" }
+        val dev = s.devices.firstOrNull { it.imei == imei }
+        val deviceName = dev?.deviceName.orEmpty().ifBlank { dev?.location.orEmpty() }
+            .ifBlank { s.device?.deviceName.orEmpty().ifBlank { s.device?.location.orEmpty() } }
         val minutes = s.mode?.workMinute?.takeIf { it > 0 } ?: 30
         val bleCapable = s.device?.isBluetooth == true
         _state.update { it.copy(payChecking = true, message = I18n.t(R.string.i18n_1280)) }
@@ -1032,9 +1044,10 @@ class WasherViewModel(application: Application) : AndroidViewModel(application) 
         val fid = payFlowId.ifBlank { orderNo }
         Log.event("WasherPay", "recheck_start", "flowId" to fid, "orderNo" to orderNo)
         payPollJob = viewModelScope.launch {
+            val startToken = token
             repeat(6) {
                 delay(1500)
-                if (token.isBlank()) return@launch
+                if (token.isBlank() || token != startToken) return@launch
                 if (queryPayState(orderNo) == 1) {
                     Log.event("WasherPay", "recheck_paid", "flowId" to fid, "orderNo" to orderNo)
                     onPaySuccess(orderNo, imei, deviceName, minutes, bleCapable)
@@ -1078,15 +1091,7 @@ class WasherViewModel(application: Application) : AndroidViewModel(application) 
         afterPaymentConfirmed(orderNo, imei, deviceName, minutes, bleCapable)
     }
 
-    /**
-     * 支付确认后进入启动流程。
-     *
-     *
-     * 订单直接变 payState=1、state=1 工作中，原 App 全程不调 `/washer/operate/start`、
-     * 也不走 BLE。所以这里先等订单/设备进入运行态，迟迟没进入才调一次
-     * `/operate/start` 兜底，仍不行且设备支持蓝牙时再用 BLE 最后兜底，
-     * 避免「报成功但机器没转」，也避免机器已经转了还去调启动接口导致误报失败。
-     */
+        /** 支付确认后进入启动流程：先等订单/设备进入运行态，未进入才调启动接口兜底，最后 BLE 兜底。 */
     private fun afterPaymentConfirmed(
         orderNo: String,
         imei: String,
@@ -1098,7 +1103,7 @@ class WasherViewModel(application: Application) : AndroidViewModel(application) 
             try {
                 confirmAndStart(orderNo, imei, deviceName, minutes, bleCapable)
                 val remote = withContext(Dispatchers.IO) { runCatching { api.devices(token) }.getOrNull() }
-                _state.update { it.copy(devices = remote ?: it.devices) }
+                _state.update { it.copy(devices = remote?.let { r -> mergeDevices(r) } ?: it.devices) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -1233,7 +1238,7 @@ class WasherViewModel(application: Application) : AndroidViewModel(application) 
             startWashCountdown(deviceName, minutes, device.imei, localMode = true)
             toastBottom(I18n.t(R.string.i18n_1289))
             val remote = withContext(Dispatchers.IO) { runCatching { api.devices(currentToken) }.getOrNull() }
-            _state.update { it.copy(devices = remote ?: it.devices) }
+            _state.update { it.copy(devices = remote?.let { r -> mergeDevices(r) } ?: it.devices) }
         }
     }
 
@@ -1293,15 +1298,10 @@ class WasherViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    /**
-     * 立即启动设备。
-     *
-     *
-     * 用户手动点「立即启动」触发 `/washer/operate/start`（body 只有 imei）。
-     * 之前这里写成「设备将自动启动」是错的，导致 0 元桶自洁下单后一直停在待支付。
-     */
+        /** 立即启动设备：用户手动触发 /washer/operate/start（body 只有 imei）。 */
     fun startNow() {
         val s = _state.value
+        if (s.busy || s.payChecking) return // 支付确认窗口内不允许再触发启动
         val imei = s.selectedImei.ifBlank { s.device?.imei ?: "" }
         if (imei.isBlank()) return message(I18n.t(R.string.i18n_1238))
         val deviceName = s.device?.deviceName.orEmpty().ifBlank { s.device?.location.orEmpty() }
@@ -1330,7 +1330,7 @@ class WasherViewModel(application: Application) : AndroidViewModel(application) 
                 return@runAction
             }
             val remote = withContext(Dispatchers.IO) { runCatching { api.devices(token) }.getOrNull() }
-            _state.update { it.copy(devices = remote ?: it.devices) }
+            _state.update { it.copy(devices = remote?.let { r -> mergeDevices(r) } ?: it.devices) }
         }
     }
 
@@ -1357,13 +1357,7 @@ class WasherViewModel(application: Application) : AndroidViewModel(application) 
         _state.update { it.copy(rechargeAmount = out) }
     }
 
-    /**
-     * 发起钱包充值。
-     *
-     * @param channel 0=微信 1=支付宝
-     *
-     *
-     */
+        /** 发起钱包充值。@param channel 0=微信 1=支付宝 */
     fun recharge(channel: Int, activity: android.app.Activity?) {
         val s = _state.value
         if (s.recharging) return
@@ -1435,7 +1429,7 @@ class WasherViewModel(application: Application) : AndroidViewModel(application) 
                 val ok = withContext(Dispatchers.Main) {
                     if (channel == 0) {
                         // 微信：payData 是 {"appid":"wxaca8ed...","prepayid":...}
-                        val json = org.json.JSONObject(payData)
+                        val json = runCatching { org.json.JSONObject(payData) }.getOrElse { throw java.io.IOException(I18n.t(R.string.i18n_1295)) }
                         val p = com.fengshao.school.data.pay.WxPayLauncher.WxPayParams(
                             appId = json.optString("appid"),
                             partnerId = json.optString("partnerid").ifBlank { json.optString("mchid") },
@@ -1450,7 +1444,7 @@ class WasherViewModel(application: Application) : AndroidViewModel(application) 
                             flowId = flowId,
                         )
                     } else {
-                        // 支付宝：payV2 在福信通自己的界面弹收银台，返回 resultStatus。
+                        // 支付宝：payV2 在本应用自己的界面弹收银台，返回 resultStatus。
                         // 9000=成功 —— SDK 有同步回调，不用像微信那样靠轮询猜。
                         val st = com.fengshao.school.data.pay.AlipayLauncher.pay(activity, payData)
                         aliStatus = st
@@ -1485,11 +1479,13 @@ class WasherViewModel(application: Application) : AndroidViewModel(application) 
                 // 微信：充值没有独立订单号可查，用「余额变化」作为支付完成信号：
                 // 轮询最多 60s，余额变动 → 拉回前台 + 刷新；超时则提示手动刷新。
                 val before = s.balanceYuan ?: 0.0
+                val startToken = token // 切号后立即停止，避免用旧账号的余额差误判「到账」
                 var detected = false
                 var waited = 0
                 while (waited < 60) {
                     delay(3000)
                     waited += 3
+                    if (token.isBlank() || token != startToken) break
                     val u = withContext(Dispatchers.IO) {
                         runCatching { api.userInfo(token) }.getOrNull()
                     } ?: continue
@@ -1576,8 +1572,9 @@ class WasherViewModel(application: Application) : AndroidViewModel(application) 
                     if (ticks % 10 == 0) {
                         WasherTimerNotifier.show(app, deviceName, endAtMs, total)
                     }
-                    // 每 20 秒向服务端 workingDetail 校准一次（endTime 是服务端权威值）
-                    if (imei.isNotBlank() && ticks % 20 == 0) {
+                    // 每 60 秒向服务端 workingDetail 校准一次（endTime 是服务端权威值，
+                    // 仅在订单进行中轮询，避免高频请求干扰第三方服务）
+                    if (imei.isNotBlank() && ticks % 60 == 0) {
                         val real = withContext(Dispatchers.IO) {
                             runCatching { api.workingDetail(token, imei) }.getOrNull()
                         }

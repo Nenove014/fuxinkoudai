@@ -127,7 +127,6 @@ class MainActivity : ComponentActivity() {
             "elec" -> viewModel.setTab(1)
             "washer" -> viewModel.setTab(2)
             "profile" -> viewModel.setTab(3)
-            "dorm" -> viewModel.requestOpenDorm()
         }
         intent.removeExtra("goto")
         // 拼多多 / 淘宝取件码小组件：进 App 后立即拉起对应 App 身份码页

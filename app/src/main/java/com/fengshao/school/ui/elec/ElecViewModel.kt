@@ -192,8 +192,8 @@ class ElecViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun phone(v: String) { _state.update { it.copy(phone = v, message = null) } }
-    fun password(v: String) { _state.update { it.copy(password = v, message = null) } }
+    fun phone(v: String) { _state.update { it.copy(phone = v.filter { c -> c.isDigit() }.take(15), message = null) } }
+    fun password(v: String) { _state.update { it.copy(password = v.take(64), message = null) } }
     fun smsCode(v: String) { _state.update { it.copy(smsCode = v.filter { c -> c.isDigit() }.take(6), message = null) } }
     fun switchMode() { _state.update { it.copy(usePassword = !it.usePassword, needSms = false, message = null) } }
 
@@ -727,13 +727,15 @@ class ElecViewModel(application: Application) : AndroidViewModel(application) {
      * 超时则提示手动点「我已支付，查询到账」（confirmPaid 仍保留作兜底）。
      */
     private fun autoPollElecPay() {
+        if (_state.value.checkingOrder) return // 手动查单进行中，不重复开轮询
         autoPollJob?.cancel()
         autoPollJob = viewModelScope.launch {
             var waited = 0
+            val startToken = _state.value.token
             while (waited < 90) {
                 kotlinx.coroutines.delay(3000)
                 waited += 3
-                if (_state.value.token.isBlank()) return@launch
+                if (_state.value.token.isBlank() || _state.value.token != startToken) return@launch
                 val st = withContext(Dispatchers.IO) {
                     runCatching {
                         val s0 = _state.value
@@ -827,6 +829,7 @@ class ElecViewModel(application: Application) : AndroidViewModel(application) {
 
     fun confirmPaid() {
         if (_state.value.busy || _state.value.paying || _state.value.checkingOrder) return
+        autoPollJob?.cancel() // 与自动轮询互斥：手动查单优先，避免双通道重复提示/重复入账
         _state.update { it.copy(checkingOrder = true, payResult = I18n.t(R.string.i18n_0283), message = null, error = false) }
         viewModelScope.launch {
             try {

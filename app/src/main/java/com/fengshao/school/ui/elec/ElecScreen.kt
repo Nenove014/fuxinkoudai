@@ -202,7 +202,7 @@ private fun ElecQuantitySection(s: ElecUiState, model: ElecViewModel) {
         SimpleDateFormat("MM/dd HH:mm", Locale.CHINA).format(Date(updatedAt))
     } else I18n.t(R.string.i18n_0212)
     val low = s.quantity.isNotBlank() && s.quantity.toDoubleOrNull()?.let { it <= 5.0 } == true
-    val authorDevice = com.fengshao.school.data.guard.FullMode.isFullMode()
+    val devMode = com.fengshao.school.data.guard.FullMode.isFullMode()
 
     LifeCard {
         Row(
@@ -274,7 +274,7 @@ private fun ElecQuantitySection(s: ElecUiState, model: ElecViewModel) {
 
     ElecUsageChartCard(stats)
 
-    if (authorDevice) {
+    if (devMode) {
         LiquidButton(
             onClick = model::openRecharge,
             enabled = !s.busy,
@@ -432,7 +432,8 @@ private fun UsageRangeToggle(range: Int, onChange: (Int) -> Unit) {
                 // 7天 / 30天 统一白底轨道（不用绿底），只靠白色胶囊滑块位置区分状态
                 drawRoundRect(
                     brush = Brush.horizontalGradient(
-                        listOf(Color(0xFFD9DDE5), Color(0xFFE8EBF1), Color(0xFFF1F3F7))
+                        if (IsDark) listOf(Color(0xFF2A2F38), Color(0xFF333B48), Color(0xFF3D4656))
+                        else listOf(Color(0xFFD9DDE5), Color(0xFFE8EBF1), Color(0xFFF1F3F7))
                     ),
                     cornerRadius = CornerRadius(size.height / 2f),
                 )
@@ -480,7 +481,8 @@ private fun UsageRangeToggle(range: Int, onChange: (Int) -> Unit) {
                         label,
                         fontSize = 12.sp,
                         fontWeight = if (slotActive) FontWeight.SemiBold else FontWeight.Medium,
-                        color = if (slotActive) Color(0xFF1C1C1E) else Color(0xFF8A919E),
+                        color = if (slotActive) (if (IsDark) Color.White else Color(0xFF1C1C1E))
+                        else if (IsDark) Color(0xFF9AA3B0) else Color(0xFF8A919E),
                     )
                 }
             }
@@ -675,7 +677,7 @@ private fun RoomPicker(s: ElecUiState, model: ElecViewModel) {
     // 已有有效电量时，选择器是「换房间」入口，可取消退回电量卡；
     // 否则选择器是默认首屏，没处可退，右上角改为退出登录。
     val canCancelToCard = s.quantity.isNotBlank()
-    val authorDevice = com.fengshao.school.data.guard.FullMode.isFullMode()
+    val devMode = com.fengshao.school.data.guard.FullMode.isFullMode()
     LifeCard {
         Row(
             Modifier.fillMaxWidth(),
@@ -739,7 +741,7 @@ private fun RoomPicker(s: ElecUiState, model: ElecViewModel) {
                 Spacer(Modifier.size(6.dp))
                 Text(s.unit.ifBlank { I18n.t(R.string.i18n_0019) }, fontSize = 17.sp, color = InkMid)
             }
-            if (authorDevice) {
+            if (devMode) {
                 Spacer(Modifier.height(14.dp))
                 LiquidButton(
                     onClick = model::openRecharge,
@@ -842,7 +844,7 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
  * 三个渠道按可用性排序展示：
  *
  *
- *  - 官方收银台：兜底，跳出福信通由完美校园完成，两渠道通吃
+ *  - 官方收银台：兜底，跳出本应用由完美校园完成，两渠道通吃
  */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
@@ -983,7 +985,7 @@ private fun RechargePanel(s: ElecUiState, model: ElecViewModel) {
             ) { Text(I18n.t(R.string.i18n_0238), fontSize = 14.sp) }
             Spacer(Modifier.height(10.dp))
         }
-        // 官方收银台：两渠道都能走，代价是跳出福信通由完美校园完成支付
+        // 官方收银台：两渠道都能走，代价是跳出应用由完美校园完成支付
         if (s.wxHostReady) {
             LiquidOutlinedButton(
                 onClick = { model.pay(ElecViewModel.PayChannel.HOST) },
@@ -1061,7 +1063,6 @@ private fun RechargePanel(s: ElecUiState, model: ElecViewModel) {
  * 电费登录卡。
  *
  * 默认验证码登录（忘记密码也能用）；下面是账号密码登录的切换入口。
- * 凭据只加密存本机，不上传，也不写进源码。
  */
 @Composable
 private fun ElecLogin(s: ElecUiState, model: ElecViewModel) {
@@ -1124,7 +1125,7 @@ private fun ElecLogin(s: ElecUiState, model: ElecViewModel) {
                     ) {
                         Text(
                             if (s.smsSeconds > 0) I18n.tri("${s.smsSeconds}s 后重发", "Resend in ${s.smsSeconds}s", "ส่งอีกครั้งใน ${s.smsSeconds}s") else I18n.tri("发送验证码", "Send code", "ส่งรหัส"),
-                            fontSize = 12.sp,
+                            fontSize = 12.sp, maxLines = 1, softWrap = false,
                         )
                     }
                 }
@@ -1161,7 +1162,7 @@ private fun ElecLogin(s: ElecUiState, model: ElecViewModel) {
                 ) {
                     Text(
                         if (s.smsSeconds > 0) I18n.tri("${s.smsSeconds}s 后重发", "Resend in ${s.smsSeconds}s", "ส่งอีกครั้งใน ${s.smsSeconds}s") else I18n.tri("发送验证码", "Send code", "ส่งรหัส"),
-                        fontSize = 12.sp,
+                        fontSize = 12.sp, maxLines = 1, softWrap = false,
                     )
                 }
             }
@@ -1214,9 +1215,7 @@ private fun ElecLogin(s: ElecUiState, model: ElecViewModel) {
  * 电费充值历史弹窗。数据源：本地 [com.fengshao.school.data.elec.ElecStore.payRecords]
  * （AES-GCM 加密存储，密钥在 Android Keystore）。
  *
- * 云缴费没有“查历史列表”接口（仅 queryOrder 单笔查），所以历史由 App 自己留痕：
- * 每次 confirmPaid / autoPollElecPay 确认已付后写入一条。
- * 条目键：no(单号) amt(金额) t(时间) j(流水号) l(房间) s(状态) r(退款)
+ * 历史由 App 在确认已付后自行留痕
  */
 @Composable
 internal fun ElecHistoryDialog(s: ElecUiState, model: ElecViewModel) {

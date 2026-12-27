@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Bedtime
+import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.QrCode2
@@ -99,7 +100,7 @@ fun MenuButton(
 }
 
 /**
- * 右侧抽屉菜单：图标 + 文字标签六栏（课程 / 通知中心 / 取件身份码 / 豆包无水印 / 抖音无水印 / 归寝打卡）。
+ * 右侧抽屉菜单：图标 + 文字标签六栏（课程 / 通知中心 / 取件身份码 / 豆包无水印 / 抖音无水印 / 课程表洞察）。
  * 背景可在「我的 → 主题 → 抽拉卡片背景」自定义图片，未设置时使用默认纯色卡片。
  * 悬停展开状态由 ScheduleScreen 控制，点击遮罩或选中任一栏后收起。
  */
@@ -186,10 +187,9 @@ fun RightMenuDrawer(
                 selected = active == 4,
                 onClick = { onSelect(4) },
             )
-            // 归寝打卡常驻显示，残血版/满血版都可点击进入（文案保留「内测中」标注）
             DrawerMenuItem(
-                icon = Icons.Outlined.Bedtime,
-                label = I18n.tri("归寝打卡（内测中）", "Dorm Check-in (Beta)", "เช็คอินหอพัก (กำลังทดสอบ)"),
+                icon = Icons.Outlined.Insights,
+                label = I18n.t(R.string.i18n_0194),
                 selected = active == 5,
                 onClick = { onSelect(5) },
             )

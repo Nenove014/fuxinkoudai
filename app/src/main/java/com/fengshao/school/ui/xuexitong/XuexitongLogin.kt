@@ -60,6 +60,7 @@ import com.fengshao.school.ui.profile.SettingsSwitchItem
 import com.fengshao.school.ui.profile.SettingsValue
 import com.fengshao.school.ui.profile.maskAccount
 import com.fengshao.school.ui.theme.BrandGreen
+import com.fengshao.school.ui.welcome.WelcomeFieldFocusTracker
 import com.fengshao.school.ui.theme.InkDark
 import com.fengshao.school.ui.theme.InkGray
 import com.fengshao.school.ui.service.LifeCard
@@ -93,7 +94,7 @@ internal fun XuexitongLogin(
             singleLine = true,
             enabled = !state.busy,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().then(WelcomeFieldFocusTracker()),
         )
         Spacer(Modifier.height(12.dp))
         OutlinedTextField(
@@ -112,7 +113,7 @@ internal fun XuexitongLogin(
                     )
                 }
             },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().then(WelcomeFieldFocusTracker()),
         )
         Spacer(Modifier.height(18.dp))
         LiquidButton(

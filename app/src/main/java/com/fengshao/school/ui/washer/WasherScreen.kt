@@ -95,12 +95,7 @@ internal fun WasherDevice.campusLocation(): String {
     }
 }
 
-/**
- * 校园洗衣机（悠生活 ULife）。
- *
- * 学校只有付费洗衣机，数据全部来自 api.ulife.group 实时查询，不做任何本地伪造：
- * 设备编号、位置、状态、价目、余额都来自服务端当前状态。
- */
+/** 校园洗衣机（悠生活 ULife）：数据全部来自服务端实时查询。 */
 @Composable
 fun WasherScreen(model: WasherViewModel = viewModel(), embedded: Boolean = false, background: android.graphics.Bitmap? = null, backgroundLive: String? = null, backgroundFit: String = "crop", backgroundAlpha: Float = 0.85f) {
     val s by model.state.collectAsStateWithLifecycle()
@@ -159,13 +154,7 @@ fun WasherScreen(model: WasherViewModel = viewModel(), embedded: Boolean = false
     }
 }
 
-/**
- * 洗衣历史清单弹窗（数据源 `POST /washer/order/list`）。
- *
- * 字段取自服务端原始 JSON，与 `/washer/order/state` 同构。展示顺序：
- * 订单名（模式）→ 金额 → 设备位置 → 起止时间 → 状态标签。
- * 退款单额外标出来（refundState != 0），方便核对"钱退回钱包"。
- */
+/** 历史订单弹窗：订单名、金额、位置、起止时间、状态；退款单额外标注。 */
 @Composable
 internal fun WasherHistoryDialog(s: WasherUiState, model: WasherViewModel) {
     Dialog(onDismissRequest = model::closeHistory) {
@@ -465,13 +454,7 @@ internal fun WasherLogin(
     }
 }
 
-/**
- * 人机校验弹窗。
- *
- * 悠生活服务端发短信强制要图形验证码，但把它跟短信验证码并列摆在界面上
- * 会让用户以为是两道多余的关卡。按常规做法收进弹窗：只在点「发送验证码」
- * 时出现一次，输入正确就关掉并发短信。
- */
+/** 人机校验弹窗：点「发送验证码」时出现一次，验证通过即发短信。 */
 @Composable
 private fun CaptchaDialog(s: WasherUiState, model: WasherViewModel) {
     Dialog(
@@ -756,11 +739,11 @@ private fun WasherPayCard(s: WasherUiState, model: WasherViewModel) {
     val device = s.device
     val mode = s.mode
     val pageCtx = LocalContext.current
-    val authorDevice = com.fengshao.school.data.guard.FullMode.isFullMode()
+    val devMode = com.fengshao.school.data.guard.FullMode.isFullMode()
     LifeCard {
         Row(
             Modifier.fillMaxWidth(),
-            verticalAlignment = if (authorDevice) Alignment.CenterVertically else Alignment.Top,
+            verticalAlignment = if (devMode) Alignment.CenterVertically else Alignment.Top,
         ) {
             Column(Modifier.weight(1f)) {
                 Text(if (s.pendingStart) I18n.t(R.string.i18n_1230) else I18n.t(R.string.i18n_1231), color = InkMid, fontSize = 13.sp)
@@ -779,7 +762,7 @@ private fun WasherPayCard(s: WasherUiState, model: WasherViewModel) {
                 val waitPayRetry = device != null && device.state == WasherState.WAIT_PAY && s.payFailAttempts < 3
                 val canPay = !s.busy && !s.payChecking && !s.pendingStart && s.mode != null &&
                     (s.mode?.price ?: 0.0) > 0.0 && (s.device?.available == true || waitPayRetry)
-                if (authorDevice) {
+                if (devMode) {
                     // 作者设备：保持原样（微信/支付宝两个小按钮都可点）
                     Spacer(Modifier.height(6.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -922,18 +905,18 @@ private fun WasherPayCard(s: WasherUiState, model: WasherViewModel) {
             LiquidButton(
                 onClick = {
                     if (isFree) model.startFreeWash(findActivity(pageCtx))
-                    else if (authorDevice) model.orderAndPay(-1, null)
+                    else if (devMode) model.orderAndPay(-1, null)
                     else model.orderAndPay(1, findActivity(pageCtx))
                 },
-                enabled = if (authorDevice) ready2 && (isFree || balanceEnough) else ready2,
+                enabled = if (devMode) ready2 && (isFree || balanceEnough) else ready2,
                 modifier = Modifier.fillMaxWidth().height(54.dp),
                 shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (authorDevice) ServiceWash.action else Color(0xFF1677FF),
+                    containerColor = if (devMode) ServiceWash.action else Color(0xFF1677FF),
                     contentColor = Color.White,
-                    disabledContainerColor = if (authorDevice) Color.White.copy(alpha = 0.88f)
+                    disabledContainerColor = if (devMode) Color.White.copy(alpha = 0.88f)
                         else if (IsDark) Color(0xFF2C2C33) else Color(0xFFE6E6EC),
-                    disabledContentColor = if (authorDevice) InkDark
+                    disabledContentColor = if (devMode) InkDark
                         else if (IsDark) Color(0x99FFFFFF) else Color(0xFF9B9BA3),
                 ),
             ) {
@@ -946,16 +929,16 @@ private fun WasherPayCard(s: WasherUiState, model: WasherViewModel) {
                             I18n.tri("设备未支付，暂不可用", "Device unpaid, unavailable", "อุปกรณ์ยังไม่ชำระ ใช้งานไม่ได้")
                         !device.available && !waitPayRetry -> "设备${device.stateName}，暂不可用"
                         isFree -> I18n.t(R.string.i18n_1240)
-                        !authorDevice -> I18n.tri("支付宝支付", "Alipay", "ชำระด้วย Alipay")
+                        !devMode -> I18n.tri("支付宝支付", "Alipay", "ชำระด้วย Alipay")
                         balanceEnough -> "余额支付 ${mode.priceText}"
                         else -> I18n.t(R.string.i18n_1241)
                     },
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = if (authorDevice && !isFree && !balanceEnough && device != null && mode != null && !device.available && !waitPayRetry) 14.sp else 16.sp,
+                    fontSize = if (devMode && !isFree && !balanceEnough && device != null && mode != null && !device.available && !waitPayRetry) 14.sp else 16.sp,
                 )
             }
             // 普通用户主按钮下方不再显示说明文案；作者设备保留原说明
-            if (authorDevice) {
+            if (devMode) {
                 Spacer(Modifier.height(10.dp))
                 Text(I18n.t(R.string.i18n_1242), color = InkMid, fontSize = 11.sp)
             }
