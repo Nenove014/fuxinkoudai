@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -62,11 +63,16 @@ private val RED_SOFT: Color get() = if (IsDark) Color(0xFF3A1F1F) else Color(0xF
 private val RED_DEEP: Color get() = if (IsDark) Color(0xFFF19994) else Color(0xFFD43C3C)
 
 /**
- * 课程表洞察：课程异动（置顶）+ 课表统计，由“我的”进入。
+ * 课程表洞察：课程异动（置顶）+ 课表统计，由抽拉卡片进入。
  * 整页 LazyColumn 滚动；课程异动与统计卡片统一使用统计区的 CARD 包裹框风格。
  */
 @Composable
-fun DiscoverScreen(viewModel: MainViewModel, onBack: (() -> Unit)? = null) {
+fun DiscoverScreen(
+    viewModel: MainViewModel,
+    onBack: (() -> Unit)? = null,
+    headerModifier: Modifier = Modifier,
+    onMenuClick: (() -> Unit)? = null,
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val changes = state.courseChanges
     val loaded = state.courseChangesLoaded
@@ -83,25 +89,54 @@ fun DiscoverScreen(viewModel: MainViewModel, onBack: (() -> Unit)? = null) {
             .fillMaxSize()
             .background(appBackground())
             .statusBarsPadding()
+            .navigationBarsPadding()
     ) {
         item {
-            onBack?.let { LiquidTextButton(onClick = it) { Text(I18n.t(R.string.i18n_0193), color = INDIGO) } }
-            Spacer(Modifier.height(4.dp))
-            Text(
-                I18n.t(R.string.i18n_0194),
-                fontSize = 26.sp,
-                fontWeight = FontWeight.Bold,
-                color = InkDark,
-                modifier = Modifier.padding(horizontal = 20.dp),
-            )
-            Text(
-                I18n.t(R.string.i18n_0195),
-                fontSize = 12.sp,
-                color = TEXT_WEAK,
-                modifier = Modifier
-                    .padding(horizontal = 20.dp)
-                    .padding(top = 3.dp),
-            )
+            if (onMenuClick != null) {
+                // 抽拉卡片宿主：与通知中心等页一致的右上角「=」菜单按钮
+                Row(
+                    headerModifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 18.dp)
+                        .padding(top = 6.dp)
+                        .height(56.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            I18n.t(R.string.i18n_0194),
+                            fontSize = 21.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = InkDark,
+                        )
+                        Text(
+                            I18n.t(R.string.i18n_0195),
+                            fontSize = 11.sp,
+                            color = TEXT_WEAK,
+                            modifier = Modifier.padding(top = 2.dp),
+                        )
+                    }
+                    com.fengshao.school.ui.schedule.MenuButton(onClick = onMenuClick)
+                }
+            } else {
+                onBack?.let { LiquidTextButton(onClick = it) { Text(I18n.t(R.string.i18n_0193), color = INDIGO) } }
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    I18n.t(R.string.i18n_0194),
+                    fontSize = 26.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = InkDark,
+                    modifier = Modifier.padding(horizontal = 20.dp),
+                )
+                Text(
+                    I18n.t(R.string.i18n_0195),
+                    fontSize = 12.sp,
+                    color = TEXT_WEAK,
+                    modifier = Modifier
+                        .padding(horizontal = 20.dp)
+                        .padding(top = 3.dp),
+                )
+            }
             Spacer(Modifier.height(14.dp))
         }
 

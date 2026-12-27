@@ -69,8 +69,6 @@ data class MainUiState(
     val widgetCourseKey: String? = null,
     /** 点击学习通通知 → 首页自动打开通知中心抽屉 */
     val openNoticesRequested: Boolean = false,
-    /** 点击归寝打卡小组件 → 首页自动滑到归寝打卡栏 */
-    val openDormRequested: Boolean = false,
     /** 点击笔记提醒 → 打开对应课程详情（值为课程名） */
     val noteCourseRequested: String? = null,
     val welcomeSaving: Boolean = false,
@@ -569,11 +567,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun requestOpenNotices() = _state.update { it.copy(selectedTab = 0, openNoticesRequested = true) }
 
     fun consumeOpenNotices() = _state.update { it.copy(openNoticesRequested = false) }
-
-    /** 归寝打卡小组件点击 → 首页直接打开归寝打卡栏 */
-    fun requestOpenDorm() = _state.update { it.copy(selectedTab = 0, openDormRequested = true) }
-
-    fun consumeOpenDorm() = _state.update { it.copy(openDormRequested = false) }
 
     /** 笔记提醒通知点击 → 首页打开该课程详情 */
     fun openNotesForCourse(course: String) =

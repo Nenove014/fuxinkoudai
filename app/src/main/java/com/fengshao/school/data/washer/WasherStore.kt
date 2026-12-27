@@ -42,7 +42,7 @@ class WasherStore(context: Context) {
         if (oldPhone != phone) {
             editor.remove("pending_order_no").remove("pending_order_imei")
                 .remove("unpaid_order_no").remove("unpaid_order_imei")
-                .remove("unpaid_order_attempts").remove("unpaid_order_acct")
+                .remove("unpaid_order_attempts").remove("unpaid_order_acct").remove("unpaid_order_mode")
         }
         check(editor.commit()) { "洗衣机登录信息保存失败，请重试" }
         upsert(map, JSONObject().put("phone", phone).put("tokenEnc", enc)
@@ -57,7 +57,7 @@ class WasherStore(context: Context) {
         prefs.edit().remove("token")
             .remove("pending_order_no").remove("pending_order_imei")
             .remove("unpaid_order_no").remove("unpaid_order_imei")
-            .remove("unpaid_order_attempts").remove("unpaid_order_acct")
+            .remove("unpaid_order_attempts").remove("unpaid_order_acct").remove("unpaid_order_mode")
             .commit()
         val cur = phone()
         if (cur.isNotBlank()) {
@@ -186,13 +186,14 @@ class WasherStore(context: Context) {
     // ==================== 未支付订单（支付失败可重试，最多 3 次） ====================
 
     /** 下单后未完成支付的订单：设备会进入「待支付」态，重试时复用同一订单，不重新下单 */
-    fun saveUnpaidOrder(orderNo: String, imei: String) {
+    fun saveUnpaidOrder(orderNo: String, imei: String, modeCode: String = "") {
         if (orderNo.isBlank()) return
         val old = prefs.getString("unpaid_order_no", "").orEmpty()
         val ed = prefs.edit()
             .putString("unpaid_order_no", orderNo)
             .putString("unpaid_order_imei", imei)
             .putString("unpaid_order_acct", phone())
+            .putString("unpaid_order_mode", modeCode)
         if (old != orderNo) ed.putInt("unpaid_order_attempts", 0)
         ed.commit()
     }
@@ -207,6 +208,11 @@ class WasherStore(context: Context) {
             return null
         }
         return no to prefs.getString("unpaid_order_imei", "").orEmpty()
+    }
+
+    fun unpaidMode(orderNo: String): String {
+        if (orderNo.isBlank() || prefs.getString("unpaid_order_no", "") != orderNo) return ""
+        return prefs.getString("unpaid_order_mode", "").orEmpty()
     }
 
     fun unpaidAttempts(orderNo: String): Int {
@@ -227,7 +233,7 @@ class WasherStore(context: Context) {
             .remove("unpaid_order_no")
             .remove("unpaid_order_imei")
             .remove("unpaid_order_attempts")
-            .remove("unpaid_order_acct")
+            .remove("unpaid_order_acct").remove("unpaid_order_mode")
             .commit()
     }
 
@@ -312,7 +318,7 @@ class WasherStore(context: Context) {
         val editor = prefs.edit().putString("phone", target)
             .remove("pending_order_no").remove("pending_order_imei")
             .remove("unpaid_order_no").remove("unpaid_order_imei")
-            .remove("unpaid_order_attempts").remove("unpaid_order_acct")
+            .remove("unpaid_order_attempts").remove("unpaid_order_acct").remove("unpaid_order_mode")
         val t = dest.optString("tokenEnc")
         if (t.isBlank()) editor.remove("token") else editor.putString("token", t)
         val d = dest.optString("devices")
@@ -359,7 +365,7 @@ class WasherStore(context: Context) {
         prefs.edit().remove("phone").remove("token").remove("devices").remove("selected_imei")
             .remove("pending_order_no").remove("pending_order_imei")
             .remove("unpaid_order_no").remove("unpaid_order_imei")
-            .remove("unpaid_order_attempts").remove("unpaid_order_acct")
+            .remove("unpaid_order_attempts").remove("unpaid_order_acct").remove("unpaid_order_mode")
             .commit()
     }
 

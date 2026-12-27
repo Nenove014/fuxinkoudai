@@ -26,8 +26,8 @@ android {
         minSdk = 26
         targetSdk = 36
         // 从 0.0.1 起，versionCode 独立自增
-        versionCode = 18
-        versionName = "0.0.1"
+        versionCode = 19
+        versionName = "0.0.2"
         // 脱敏后的第三方协议常量（本机 local.properties 可覆盖；缺省用代码内混淆常量兜底）
         buildConfigField("String", "CHAOXING_AES_KEY", localSecret("chaoxing.aes.key"))
 
@@ -135,13 +135,13 @@ kotlin {
     }
 }
 
-// release 包输出文件名固定为 FJPIT-GT.apk（GT 为福信通英文缩写）
+// release 包输出文件名固定为 fuxinkoudai-v0.0.2.apk（福信口袋）
 androidComponents {
     onVariants { variant ->
         if (variant.name == "release") {
             variant.outputs.forEach { output ->
                 (output as com.android.build.api.variant.impl.VariantOutputImpl)
-                    .outputFileName.set("FJPIT-GT.apk")
+                    .outputFileName.set("fuxinkoudai-v0.0.2.apk")
             }
         }
     }

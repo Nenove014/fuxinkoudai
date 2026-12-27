@@ -73,7 +73,7 @@ import kotlin.math.roundToInt
 
 internal const val PROFILE_AVATAR_FILE = "profile_avatar.jpg"
 
-/** 把相册选中的图片居中裁成正方形、缩到 320px 存 JPEG；默认存首页头像，也可指定独立文件名（如归寝打卡头像）。 */
+/** 把相册选中的图片居中裁成正方形、缩到 320px 存 JPEG；默认存首页头像，也可指定独立文件名。 */
 internal fun saveProfileAvatar(
     context: android.content.Context,
     uri: Uri,

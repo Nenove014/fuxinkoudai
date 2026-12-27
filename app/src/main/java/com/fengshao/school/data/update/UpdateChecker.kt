@@ -46,7 +46,7 @@ class UpdateChecker(
         val request = Request.Builder()
             .url("$apiBase/repos/$owner/$repo/releases/latest")
             .header("Accept", "application/vnd.github+json")
-            .header("User-Agent", "fuxintong-android/$currentVersion")
+            .header("User-Agent", "fuxinkoudai-android/$currentVersion")
             .build()
         val response = try {
             http.newCall(request).execute()
@@ -82,7 +82,7 @@ class UpdateChecker(
                 if (version.isBlank()) throw IOException(I18n.tri("版本号无法识别", "Unrecognized version number", "ไม่รู้จักหมายเลขเวอร์ชัน"))
                 UpdateInfo(
                     version = version,
-                    title = json.optString("name").ifBlank { "福信通 $version" },
+                    title = json.optString("name").ifBlank { "福信口袋 $version" },
                     notes = json.optString("body").trim(),
                     pageUrl = json.optString("html_url").ifBlank { "https://github.com/$owner/$repo/releases" },
                     apkUrl = json.optJSONArray("assets")

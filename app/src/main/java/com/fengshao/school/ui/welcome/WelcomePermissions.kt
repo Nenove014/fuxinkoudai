@@ -26,7 +26,6 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.BatteryAlert
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import com.fengshao.school.i18n.Text
@@ -57,7 +56,7 @@ import com.fengshao.school.ui.theme.ServiceWash
  *
  * 设计：每一行本身就是一个按钮 —— 点哪一项就只申请那一项权限，右侧箭头提示可点。
  * 不再有「一键开启」把全部权限一次性要下来（用户要求按需逐项授权）。
- * 相机与蓝牙权限用于归寝打卡（蓝牙信标范围判定 + 人脸采集上传）。
+ * 蓝牙与定位权限用于洗衣机（蓝牙信标范围判定）。
  */
 private data class PermissionItem(
     val icon: ImageVector,
@@ -84,18 +83,6 @@ private fun permissionItems(): List<PermissionItem> = buildList {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
                 listOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
             else listOf(Manifest.permission.ACCESS_FINE_LOCATION),
-        )
-    )
-    add(
-        PermissionItem(
-            Icons.Outlined.PhotoCamera,
-            I18n.tri("相机", "Camera", "กล้อง"),
-            I18n.tri(
-                "归寝打卡人脸采集与上传（仅拍照时使用）",
-                "Used for dorm check-in face capture and upload (only while taking the photo)",
-                "ใช้สำหรับเก็บภาพใบหน้าและอัปโหลดเพื่อเช็คอินหอพัก (ใช้เฉพาะตอนถ่ายภาพ)",
-            ),
-            listOf(Manifest.permission.CAMERA),
         )
     )
     add(

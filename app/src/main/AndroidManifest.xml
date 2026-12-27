@@ -18,9 +18,6 @@
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
-    <!-- 归寝打卡人脸采集：拍照上传给学工核验 -->
-    <uses-permission android:name="android.permission.CAMERA" />
-    <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <!-- Android 11+ 包可见性：用于「去学习通」时判断官方 App 是否安装 -->
     <queries>
@@ -129,17 +126,6 @@
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/today_courses_widget_4x2" />
         </receiver>
 
-        <!-- 归寝打卡快捷入口（2×1） -->
-        <receiver
-            android:name=".widget.DormWidgetProvider"
-            android:exported="false"
-            android:label="@string/widget_dorm_label">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/dorm_widget_2x1" />
-        </receiver>
-
         <!-- 拼多多取件码快捷入口（2×1） -->
         <receiver
             android:name=".widget.PickupWidgetProvider"
@@ -209,16 +195,5 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/next_class_widget_4x2" />
         </receiver>
-
-        <!-- 归寝打卡人脸照片临时文件 -->
-        <provider
-            android:name="androidx.core.content.FileProvider"
-            android:authorities="${applicationId}.fileprovider"
-            android:exported="false"
-            android:grantUriPermissions="true">
-            <meta-data
-                android:name="android.support.FILE_PROVIDER_PATHS"
-                android:resource="@xml/file_paths" />
-        </provider>
     </application>
 </manifest>

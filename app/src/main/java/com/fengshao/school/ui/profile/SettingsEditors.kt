@@ -74,7 +74,7 @@ internal fun ProfileEditors(editor: String?, settings: AppSettings, start: Local
         var value by rememberSaveable { mutableStateOf(settings.termWeeks.toString()) }
         var error by remember { mutableStateOf(false) }
         AlertDialog(onDismissRequest = dismiss, title = { Text(I18n.t(R.string.i18n_0443)) }, text = {
-            OutlinedTextField(value, { value = it; error = false }, singleLine = true, label = { Text(I18n.t(R.string.i18n_0444)) }, isError = error,
+            OutlinedTextField(value, { value = it.filter { c -> c.isDigit() }.take(2); error = false }, singleLine = true, label = { Text(I18n.t(R.string.i18n_0444)) }, isError = error,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), supportingText = { if (error) Text(I18n.t(R.string.i18n_0445)) })
         }, confirmButton = { LiquidTextButton(onClick = { val weeks = value.toIntOrNull(); if (weeks != null && weeks in 4..30) { model.setTermWeeks(weeks); dismiss() } else error = true }) { Text(I18n.t(R.string.i18n_0446)) } },
             dismissButton = { LiquidTextButton(onClick = dismiss) { Text(I18n.t(R.string.i18n_0204)) } }, containerColor = CardWhite)

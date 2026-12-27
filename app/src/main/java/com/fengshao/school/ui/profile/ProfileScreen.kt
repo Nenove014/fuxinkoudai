@@ -86,8 +86,6 @@ fun ProfileScreen(
             com.fengshao.school.ui.doubao.DoubaoNoWmPage(onBack = ::back)
         } else if (page == ProfilePage.DOUYIN_NO_WM) {
             com.fengshao.school.ui.douyin.DouyinNoWmPage(onBack = ::back)
-        } else if (page == ProfilePage.DORM) {
-            com.fengshao.school.ui.dorm.DormAccountManagePage(onBack = ::back)
         }
         else pageStateHolder.SaveableStateProvider(page.name) {
         if (page == ProfilePage.HOME) {
@@ -207,7 +205,6 @@ fun ProfileScreen(
                         SettingsSwitchItem(I18n.t(R.string.i18n_0416), Icons.Outlined.Sync,
                             "启动时自动同步，并每 ${SyncScheduler.PERIOD_HOURS} 小时后台更新", s.autoSync, viewModel::setAutoSync, divider = true)
                         SettingsItem(I18n.t(R.string.i18n_0373), Icons.Outlined.School, divider = true) { go(ProfilePage.TEACHING_SYNC) }
-                        SettingsItem(I18n.t(R.string.i18n_0194), Icons.Outlined.Insights, I18n.t(R.string.i18n_0195)) { go(ProfilePage.INSIGHTS) }
                     }
                 }
                 ProfilePage.TEACHING_SYNC -> {
@@ -228,15 +225,6 @@ fun ProfileScreen(
                         AccountItem(I18n.t(R.string.i18n_0376), Icons.Outlined.Bolt, maskAccount(elec.phone), elec.loggedIn, elec.busy, { go(ProfilePage.ELEC) }, divider = true)
                         AccountItem(I18n.t(R.string.i18n_0375), Icons.Outlined.LocalLaundryService, maskAccount(washer.phone), washer.loggedIn, washer.busy, { go(ProfilePage.WASHER) }, divider = true)
                         AccountItem(I18n.t(R.string.i18n_0377), Icons.Outlined.Notifications, maskAccount(xuexitong.phone), xuexitong.loggedIn && !xuexitong.sessionExpired, xuexitong.busy, { go(ProfilePage.XUEXITONG) }, divider = true)
-                        val dormToken = remember(stack) { com.fengshao.school.data.dorm.DormCheckInStore(context).token() }
-                        AccountItem(
-                            I18n.tri("数字福信", "Digital FJPIT", "Digital FJPIT"),
-                            Icons.Outlined.School,
-                            if (dormToken.isNotBlank()) I18n.tri("已登录", "Signed in", "เข้าสู่ระบบแล้ว") else "",
-                            dormToken.isNotBlank(),
-                            false,
-                            { go(ProfilePage.DORM) },
-                        )
                     }
                     SettingsHint(I18n.t(R.string.i18n_0424))
                 }
@@ -307,7 +295,7 @@ fun ProfileScreen(
                     onOpenUpdate = { com.fengshao.school.ui.update.openUpdatePage(context, it) },
                 )
                 ProfilePage.LICENSES -> LicensesPage(infoModel)
-                ProfilePage.INSIGHTS, ProfilePage.DOUBAO_NO_WM, ProfilePage.DOUYIN_NO_WM, ProfilePage.DORM -> Unit
+                ProfilePage.INSIGHTS, ProfilePage.DOUBAO_NO_WM, ProfilePage.DOUYIN_NO_WM -> Unit
             }
         }
         }
