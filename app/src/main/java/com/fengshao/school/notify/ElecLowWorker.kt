@@ -72,7 +72,7 @@ class ElecLowCheckWorker(
 /** 电费低电量后台巡检调度（WorkManager 周期任务） */
 object ElecLowScheduler {
     const val WORK_NAME = "elec_low_check"
-    const val PERIOD_HOURS = 6L
+    const val PERIOD_HOURS = 3L
 
     fun ensure(context: Context) {
         val request = PeriodicWorkRequestBuilder<ElecLowCheckWorker>(Duration.ofHours(PERIOD_HOURS))

@@ -25,7 +25,7 @@ import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import java.time.LocalDate
 
-/** 福建信息职业技术学院 智慧教务接口基址 */
+/** 本校智慧教务接口基址 */
 const val DEFAULT_BASE_URL = "https://jw-api.fjpit.com"
 
 /** 已保存的教务账号快照（多账号切换用） */
@@ -488,8 +488,7 @@ class SettingsStore(private val context: Context) {
                 p.remove(Keys.fjpitDevice)
             }
             p[Keys.account] = account
-            val allowPersist = !com.fengshao.school.data.guard.StartupCheck.isRuntimeFlagged()
-            if (password != null && remember && allowPersist) {
+            if (password != null && remember) {
                 p[Keys.passwordEnc] = runCatching { Crypto.encrypt(password) }.getOrDefault("")
             } else {
                 p.remove(Keys.passwordEnc)

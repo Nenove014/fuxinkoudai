@@ -7,22 +7,7 @@ import com.fengshao.school.data.log.AppLog as Log
 import com.alipay.sdk.app.PayTask
 import java.net.URLEncoder
 
-/**
- *
- *
- * ## 支付宝（paywayid=0104）
- * prepayOrder 返回的 `alipayparam` 是老式 `service=mobile.securitypay.pay` 快捷支付串，
- *
- *
- * 注意 payV2 是阻塞调用，必须在子线程执行。
- *
- *
- *
- * 宿主收银台：把 cashDeskData 交给完美校园客户端完成支付，
- * 代价是会跳出福信通（付完自行切回）。
- *
- *
- */
+/** 支付宝支付唤起器：优先快捷支付串，失败回退宿主收银台。payV2 是阻塞调用，必须子线程执行。 */
 object AlipayLauncher {
 
     private const val TAG = "AlipayLauncher"
@@ -79,13 +64,13 @@ object AlipayLauncher {
 
     /** 把支付宝 resultStatus 翻译成给用户看的文案 */
     fun describe(status: String?): String = when (status) {
-        RESULT_SUCCESS -> "支付成功"
-        RESULT_PROCESSING -> "支付处理中，请稍后刷新查看到账"
-        RESULT_CANCELLED -> "已取消支付"
-        RESULT_NETWORK_ERR -> "网络连接异常，支付未完成"
-        RESULT_FAILED -> "支付失败"
-        null -> "支付宝调起失败，请确认已安装支付宝"
-        else -> "支付未完成（$status）"
+        RESULT_SUCCESS -> com.fengshao.school.i18n.I18n.tri("支付成功", "Paid", "ชำระเงินสำเร็จ")
+        RESULT_PROCESSING -> com.fengshao.school.i18n.I18n.tri("支付处理中，请稍后刷新查看到账", "Processing — refresh later to check", "กำลังดำเนินการ โปรดรีเฟรชภายหลัง")
+        RESULT_CANCELLED -> com.fengshao.school.i18n.I18n.tri("已取消支付", "Payment cancelled", "ยกเลิกการชำระเงิน")
+        RESULT_NETWORK_ERR -> com.fengshao.school.i18n.I18n.tri("网络连接异常，支付未完成", "Network error — payment not completed", "เครือข่ายผิดพลาด ชำระเงินไม่สำเร็จ")
+        RESULT_FAILED -> com.fengshao.school.i18n.I18n.tri("支付失败", "Payment failed", "ชำระเงินไม่สำเร็จ")
+        null -> com.fengshao.school.i18n.I18n.tri("支付宝调起失败，请确认已安装支付宝", "Could not open Alipay — is it installed?", "เปิด Alipay ไม่ได้ โปรดตรวจสอบการติดตั้ง")
+        else -> com.fengshao.school.i18n.I18n.tri("支付未完成（$status）", "Payment not completed ($status)", "ชำระเงินไม่สำเร็จ ($status)")
     }
 
     /**
@@ -110,8 +95,7 @@ object AlipayLauncher {
     }
 
     /**
-     *
-     *
+     * 拉起宿主收银台。
      * @param cashDeskData createPayOrder 返回的 cashDeskData 原文（含 orderInfo + type）
      * @return true=已发出 intent
      */

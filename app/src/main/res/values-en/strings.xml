@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">FXT</string>
+    <string name="app_name">Fuxinkoudai</string>
     <string name="widget_2x2_label">Next class</string>
     <string name="widget_2x2_description">Next class, countdown and room at a glance</string>
     <string name="widget_4x2_label">Today overview</string>
@@ -305,7 +305,7 @@
     <string name="i18n_0294">Skip to entry</string>
     <string name="i18n_0295">Re-enter password</string>
     <string name="i18n_0296">retry</string>
-    <string name="i18n_0297">Fuxintong</string>
+    <string name="i18n_0297">Fuxinkoudai</string>
     <string name="i18n_0298">Add other educational administration accounts (the current account will be retained)</string>
     <string name="i18n_0299">Log in to the educational administration system and your class schedule will be automatically synchronized</string>
     <string name="i18n_0300">The class schedule data is directly obtained from the school\'s educational administration system</string>
@@ -314,7 +314,7 @@
     <string name="i18n_0303">Smart educational administration login password</string>
     <string name="i18n_0304">Show/Hide Password</string>
     <string name="i18n_0305">Remember password and automatically update the class schedule</string>
-    <string name="i18n_0306">Login server: Fuxin Smart Academic Affairs (jw-api.fjpit.com)</string>
+    <string name="i18n_0306">Login server: school academic system (address is shown in settings)</string>
     <string name="i18n_0307">Please confirm that the password is correct before clicking \"Login\": Five consecutive incorrect attempts will lock your educational account</string>
     <string name="i18n_0308">Taobao pickup code</string>
     <string name="i18n_0309">Open the identity code page on Taobao · Show the code at the station to pick up your package</string>
@@ -345,7 +345,7 @@
     <string name="i18n_0334">Keep the current account and log in with another Perfect Campus account</string>
     <string name="i18n_0335">Exit electricity bill account</string>
     <string name="i18n_0336">Re-login</string>
-    <string name="i18n_0337">Fuxintong icon</string>
+    <string name="i18n_0337">Fuxinkoudai icon</string>
     <string name="i18n_0338">Open source license</string>
     <string name="i18n_0339">The curriculum schedule data is directly connected to the school\'s educational administration system, and laundry and electricity fees are integrated with campus services; all account credentials are stored only on the local device.</string>
     <string name="i18n_0340">Reading open source license</string>
@@ -396,7 +396,6 @@
     <string name="i18n_0385">Campus Services</string>
     <string name="i18n_0386">Smart educational administration · Electricity bill · Washing machine · Learning platform</string>
     <string name="i18n_0387">Pickup identity code</string>
-    <string name="dorm_account_title">Digital FJPIT</string>
     <string name="i18n_0388">Station pickup code · opens Taobao</string>
     <string name="i18n_0389">No available opening method</string>
     <string name="i18n_0390">Station pickup code · opens Pinduoduo</string>
@@ -428,10 +427,10 @@
     <string name="i18n_0416">Automatically update the curriculum schedule</string>
     <string name="i18n_0417">Sync account</string>
     <string name="i18n_0418">Data source</string>
-    <string name="i18n_0419">Fuxin Smart Education Administration (jw-api.fjpit.com)</string>
+    <string name="i18n_0419">School academic system</string>
     <string name="i18n_0420">Academic system address</string>
     <string name="i18n_0421">Log in to Smart Academic Administration using your student ID and password simultaneously, with the automatic update frequency managed by the existing backend task management system.</string>
-    <string name="i18n_0422">Our school is configured to connect to jw-api.fjpit.com; the address input box only retains the original save behavior, and modifications will not switch the school configuration.</string>
+    <string name="i18n_0422">Our school is configured to use a fixed academic address; the address input box only retains the original save behavior, and modifications will not switch the school configuration.</string>
     <string name="i18n_0423">Five consecutive incorrect password attempts will lock your educational account. Please confirm that your password is correct before logging in.</string>
     <string name="i18n_0424">Separately manage educational administration system (timetable), electricity bill (Perfect Campus), campus washing machine (Easy Life), and Learning Link notification account. Each service supports saving multiple accounts and switching between them at any time</string>
     <string name="i18n_0425">appearance</string>
@@ -1318,8 +1317,8 @@
     <string name="i18n_1307">deauthorize</string>
     <string name="i18n_1308">Didn\'t respond after clicking? Go to system settings to manually enable it</string>
     <string name="i18n_1309">Welcome</string>
-    <string name="i18n_1310">Welcome to Fuxintong</string>
-    <string name="i18n_1311">All campus matters, big or small, can be handled by Fuxintong</string>
+    <string name="i18n_1310">Welcome to Fuxinkoudai</string>
+    <string name="i18n_1311">All campus matters, big or small, handled with Fuxinkoudai</string>
     <string name="i18n_1312">academic administration</string>
     <string name="i18n_1313">Connect to educational administration account</string>
     <string name="i18n_1314">Use the student ID and password from the school\'s academic system to automatically synchronize courses.</string>
@@ -1330,7 +1329,7 @@
     <string name="i18n_1319">Check the schedule according to your habit</string>
     <string name="i18n_1320">Adjust the common settings, and you can also make modifications in \"My\" later.</string>
     <string name="i18n_1321">Permission</string>
-    <string name="i18n_1322">Turn on these features, and Fuxintong will understand you better</string>
+    <string name="i18n_1322">Turn on these features, and Fuxinkoudai will understand you better</string>
     <string name="i18n_1323">Each feature is designed to make your campus life more convenient, and you can disable them at any time in the system settings.</string>
     <string name="i18n_1324">Complete</string>
     <string name="i18n_1325">It\'s set up.</string>
@@ -1362,7 +1361,7 @@
     <string name="i18n_1351">It can be skipped, and it can also be added later</string>
     <string name="i18n_1352">You can modify the settings in \"My\" later</string>
     <string name="i18n_1353">\"Optional\"</string>
-    <string name="i18n_1354">Fuxintong App icon</string>
+    <string name="i18n_1354">Fuxinkoudai App icon</string>
     <string name="i18n_1355">Academic synchronization and schedule</string>
     <string name="i18n_1356">View equipment and price list, place order and make payment</string>
     <string name="i18n_1357">Logging in and synchronizing courses</string>
@@ -1578,7 +1577,7 @@
     <string name="personal_birthday">Birthday</string>
     <string name="personal_not_set">Not set</string>
     <string name="school_edit_title">School name</string>
-    <string name="school_default">Fujian Polytechnic of Information Technology</string>
+    <string name="school_default">My School</string>
     <string name="theme_motto_weather">Default (weather)</string>
     <string name="theme_motto_custom">Custom caption</string>
     <string name="theme_motto_graduation">Graduation countdown</string>
@@ -1593,8 +1592,6 @@
     <string name="widget_today_courses_desc">Today\'s classes with time and room</string>
     <string name="widget_pickup_label">Pickup code</string>
     <string name="widget_pickup_desc">One tap to your Pinduoduo pickup code</string>
-    <string name="widget_dorm_label">Dorm Check-in</string>
-    <string name="widget_dorm_desc">One tap to the dorm check-in page (Beta)</string>
     <string name="widget_today_elec_label">Today\'s electricity</string>
     <string name="widget_today_elec_desc">Power used today</string>
     <string name="widget_remaining_elec_label">Remaining electricity</string>

@@ -85,7 +85,7 @@
             android:id="@+id/countdown_caption"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="福建信息职业技术学院"
+            android:text="@string/school_default"
             android:textSize="11sp"
             android:textColor="@color/w_gray"
             android:maxLines="1"

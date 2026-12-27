@@ -64,9 +64,6 @@ class TodayCoursesWidgetProvider : SimpleWidgetProvider()
 /** 拼多多取件码快捷入口（2×1） */
 class PickupWidgetProvider : SimpleWidgetProvider()
 
-/** 归寝打卡快捷入口（2×1）：点一下直达福信通归寝打卡界面 */
-class DormWidgetProvider : SimpleWidgetProvider()
-
 /** 今日电费（2×2） */
 class TodayElecWidgetProvider : SimpleWidgetProvider()
 
@@ -83,7 +80,6 @@ object ExtraWidgets {
     private const val RC_ELEC = 0x7102
     private const val RC_COURSES = 0x7103
     private const val RC_PICKUP = 0x7104
-    private const val RC_DORM = 0x7105
 
     fun requestRefresh(context: Context) {
         val app = context.applicationContext
@@ -109,7 +105,6 @@ object ExtraWidgets {
         runCatching { renderCountdown(context, mgr, settings, today) }
         runCatching { renderTodayCourses(context, mgr) }
         runCatching { renderPickup(context, mgr) }
-        runCatching { renderDorm(context, mgr) }
         runCatching { renderTodayElec(context, mgr) }
     }
 
@@ -248,22 +243,6 @@ object ExtraWidgets {
         if (ids.isEmpty()) return
         val views = RemoteViews(context.packageName, R.layout.widget_pickup_small)
         views.setOnClickPendingIntent(R.id.pickup_widget_card, openApp(context, RC_PICKUP, pickup = "pinduoduo"))
-        ids.forEach { runCatching { mgr.updateAppWidget(it, views) } }
-    }
-
-    // ---------------- 归寝打卡 ----------------
-
-    private fun renderDorm(context: Context, mgr: AppWidgetManager) {
-        val ids = idsOf(context, mgr, DormWidgetProvider::class.java)
-        if (ids.isEmpty()) return
-        val views = RemoteViews(context.packageName, R.layout.widget_dorm_small)
-        val tri = com.fengshao.school.i18n.I18n
-        views.setTextViewText(R.id.dorm_title, tri.tri("归寝打卡", "Dorm Check-in", "เช็คอินหอพัก"))
-        views.setTextViewText(
-            R.id.dorm_hint,
-            tri.tri("内测中 · 点击进入", "Beta · Tap to open", "กำลังทดสอบ · แตะเพื่อเปิด"),
-        )
-        views.setOnClickPendingIntent(R.id.dorm_widget_card, openApp(context, RC_DORM, goto = "dorm"))
         ids.forEach { runCatching { mgr.updateAppWidget(it, views) } }
     }
 

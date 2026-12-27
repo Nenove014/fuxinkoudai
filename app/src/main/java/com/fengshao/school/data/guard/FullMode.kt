@@ -8,7 +8,7 @@ import androidx.compose.runtime.setValue
 /**
  * 开发者模式运行时开关（默认关闭；一个安装包内切换，不需要重新编译/安装）。
  *
- * 在「我的 → 其他 → 关于福信通」连续点「版本」8 下切换开关；开关是 Compose 状态，
+ * 在「我的 → 其他 → 关于本应用」连续点「版本」8 下切换开关；开关是 Compose 状态，
  * 切换后依赖它的界面自动热切换，无需重装。开关状态持久化在 SharedPreferences。
  */
 object FullMode {

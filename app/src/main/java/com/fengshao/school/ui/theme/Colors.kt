@@ -27,7 +27,7 @@ val InkDark: Color get() = if (themeDark) Color(0xF5FFFFFF) else Color(0xFF1D1D1
 val InkMid: Color get() = if (themeDark) Color(0xBDEBEBF5) else Color(0xB83C3C43)
 val InkGray: Color get() = if (themeDark) Color(0x85EBEBF5) else Color(0x6B3C3C43)
 
-// ---------------- 福信通主强调色：液态紫（按钮/强调文案/设置图标统一走此色系） ----------------
+// ---------------- 本应用主强调色：液态紫（按钮/强调文案/设置图标统一走此色系） ----------------
 val BrandGreen: Color get() = Color(0xFF6C5CE7)
 val BrandGreenSoft: Color get() = if (themeDark) Color(0xFF262144) else Color(0xFFF0EDFF)
 // ---------------- 电费 / 洗衣机色系：雾蓝紫，替代原青绿色（微信支付保留官方绿） ----------------

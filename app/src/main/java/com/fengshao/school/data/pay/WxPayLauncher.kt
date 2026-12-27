@@ -18,7 +18,7 @@ object WxPayLauncher {
 
     private const val SDK_INT = 638058496
 
-    private const val CHECKSUM_SALT = "mMcShCsTr"
+    private const val CHECKSUM_SALT = "mMcShCsTr" // 与宿主 SDK 版本对应的固定校验常量
 
     private const val HOST_PKG = "com.newcapec.mobile.ncp"
 
@@ -96,13 +96,11 @@ object WxPayLauncher {
             "token" to if (token.isNullOrBlank()) "EMPTY" else "ok(len=${token.length})",
         )
 
-        // ---- PayReq.toBundle() 等价 ----
+        // 组装微信开放 SDK 要求的支付请求载荷（键名以 SDK 实际约定为准）
         val bundle = Bundle().apply {
-            // BaseReq.toBundle
-            putInt("_wxapi_command_type", 5)               // COMMAND_PAY_BY_WX
+            putInt("_wxapi_command_type", 5)
             putString("_wxapi_basereq_transaction", transaction)
             putString("_wxapi_basereq_openid", "")
-            // PayReq.toBundle
             putString("_wxapi_payreq_appid", p.appId)
             putString("_wxapi_payreq_partnerid", p.partnerId)
             putString("_wxapi_payreq_prepayid", p.prepayId)
@@ -157,8 +155,7 @@ object WxPayLauncher {
 
     private fun checksum(content: String, sdkInt: Int, pkg: String): ByteArray {
         val raw = (content + sdkInt + pkg + CHECKSUM_SALT).substring(1, 9)
-        val md5 = MessageDigest.getInstance("MD5").digest(raw.toByteArray())
-        return md5.joinToString("") { "%02x".format(it) }.toByteArray()
+        return MessageDigest.getInstance("MD5").digest(raw.toByteArray())
     }
 
     /** 微信支付入口 Activity：优先微信 metaData，失败回退 stub */

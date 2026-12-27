@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">FXT</string>
+    <string name="app_name">Fuxinkoudai</string>
     <string name="widget_2x2_label">คาบถัดไป</string>
     <string name="widget_2x2_description">ดูคาบถัดไป เวลานับถอยหลัง และห้องเรียนได้ทันที</string>
     <string name="widget_4x2_label">ภาพรวมวันนี้</string>
@@ -305,7 +305,7 @@
     <string name="i18n_0294">ข้ามไปข้างหน้า</string>
     <string name="i18n_0295">ป้อนรหัสผ่านอีกครั้ง</string>
     <string name="i18n_0296">ลองอีกครั้ง</string>
-    <string name="i18n_0297">ฟูซินทง</string>
+    <string name="i18n_0297">Fuxinkoudai</string>
     <string name="i18n_0298">เพิ่มบัญชีงานวิชาการอื่น (บัญชีปัจจุบันจะยังคงอยู่)</string>
     <string name="i18n_0299">เข้าสู่ระบบการศึกษาและซิงค์ตารางเรียนของคุณโดยอัตโนมัติ</string>
     <string name="i18n_0300">ข้อมูลตารางเรียนเชื่อมต่อกับระบบการศึกษาของโรงเรียนโดยตรง</string>
@@ -314,7 +314,7 @@
     <string name="i18n_0303">รหัสผ่านเข้าสู่ระบบ Wisdom Teaching</string>
     <string name="i18n_0304">แสดง/ซ่อนรหัสผ่าน</string>
     <string name="i18n_0305">จดจำรหัสผ่านและอัปเดตตารางเรียนโดยอัตโนมัติ</string>
-    <string name="i18n_0306">เข้าสู่ระบบเซิร์ฟเวอร์: ระบบการศึกษาอัจฉริยะ Fuxin (jw-api.fjpit.com)</string>
+    <string name="i18n_0306">เซิร์ฟเวอร์เข้าสู่ระบบ: ระบบการศึกษาของโรงเรียน (ดูที่อยู่ในหน้าตั้งค่า)</string>
     <string name="i18n_0307">กรุณาตรวจสอบรหัสผ่านให้ถูกต้องก่อนกดเข้าสู่ระบบ: หากผิดติดต่อกัน 5 ครั้ง บัญชีนักเรียนจะถูกล็อก</string>
     <string name="i18n_0308">รหัสการรับของ Taobao</string>
     <string name="i18n_0309">เปิดหน้ารหัสประจำตัวของ Taobao · แสดงรหัสที่สถานีเพื่อรับพัสดุ</string>
@@ -345,7 +345,7 @@
     <string name="i18n_0334">เก็บหมายเลขบัญชีปัจจุบันและเข้าสู่บัญชีมหาวิทยาลัยที่สมบูรณ์แบบอื่น</string>
     <string name="i18n_0335">ออกจากบัญชีค่าไฟฟ้า</string>
     <string name="i18n_0336">เข้าสู่ระบบใหม่</string>
-    <string name="i18n_0337">โลโก้ฟู่ซินทง</string>
+    <string name="i18n_0337">ไอคอน Fuxinkoudai</string>
     <string name="i18n_0338">ใบอนุญาตเปิดแหล่งที่มา</string>
     <string name="i18n_0339">ข้อมูลตารางเรียนเชื่อมต่อกับระบบการศึกษาของโรงเรียนโดยตรงบริการซักรีดค่าไฟฟ้าเชื่อมต่อวิทยาเขต ข้อมูลประจำตัวเลขบัญชีทั้งหมดจะถูกบันทึกในเครื่องนี้เท่านั้น</string>
     <string name="i18n_0340">กำลังอ่านสิทธิ์การใช้งานโอเพนซอร์ส...</string>
@@ -396,7 +396,6 @@
     <string name="i18n_0385">บริการวิทยาเขต</string>
     <string name="i18n_0386">ปัญญาสอน · ค่าไฟฟ้า · เครื่องซักผ้า · เรียนรู้ผ่าน</string>
     <string name="i18n_0387">รับรหัสประจำตัว</string>
-    <string name="dorm_account_title">Digital FJPIT</string>
     <string name="i18n_0388">รหัสรับพัสดุที่สถานี · เปิด Taobao App</string>
     <string name="i18n_0389">ไม่มีวิธีเปิดที่ใช้งานได้</string>
     <string name="i18n_0390">รหัสรับพัสดุที่สถานี · เปิด Pinduoduo App</string>
@@ -428,10 +427,10 @@
     <string name="i18n_0416">อัปเดตตารางเรียนโดยอัตโนมัติ</string>
     <string name="i18n_0417">ซิงค์หมายเลขบัญชี</string>
     <string name="i18n_0418">แหล่งข้อมูล</string>
-    <string name="i18n_0419">ฟู่ซินอัจฉริยะการศึกษา (jw-api.fjpit.com)</string>
+    <string name="i18n_0419">ระบบการศึกษาของโรงเรียน</string>
     <string name="i18n_0420">ที่อยู่ระบบงานทะเบียน</string>
     <string name="i18n_0421">ซิงโครนัสเข้าสู่ระบบ Wisdom Teaching โดยใช้รหัสผ่านหมายเลขวิทยาศาสตร์ของตัวเองความถี่ในการอัปเดตอัตโนมัติจะถูกจัดการโดยงานหลังบ้านที่มีอยู่</string>
-    <string name="i18n_0422">โรงเรียนนี้ปรับใช้การเชื่อมต่อแบบคงที่ที่ jw-api.fjpit.com; ช่องป้อนที่อยู่จะรักษาพฤติกรรมการบันทึกเดิมไว้เท่านั้น การแก้ไขจะไม่เปลี่ยนการปรับใช้โรงเรียน</string>
+    <string name="i18n_0422">โรงเรียนนี้ใช้ที่อยู่ระบบการศึกษาแบบคงที่; ช่องป้อนที่อยู่จะรักษาพฤติกรรมการบันทึกเดิมไว้เท่านั้น การแก้ไขจะไม่เปลี่ยนการปรับใช้โรงเรียน</string>
     <string name="i18n_0423">การป้อนรหัสผิดติดต่อกัน 5 ครั้งจะล็อกบัญชีระบบการศึกษา โปรดตรวจสอบรหัสผ่านให้ถูกต้องก่อนเข้าสู่ระบบ</string>
     <string name="i18n_0424">จัดการระบบการศึกษา (ตารางเรียน), ค่าไฟฟ้า (Perfect Campus), เครื่องซักผ้าในมหาวิทยาลัย (You Life) และบัญชีแจ้งเตือน Learning Tong แยกกัน แต่ละบริการรองรับการบันทึกหลายบัญชีและสามารถสลับได้ตลอดเวลา</string>
     <string name="i18n_0425">รูปลักษณ์</string>
@@ -1318,8 +1317,8 @@
     <string name="i18n_1307">ไปขออนุญาต</string>
     <string name="i18n_1308">กดแล้วไม่ตอบสนอง? ไปที่การตั้งค่าระบบและเปิดใช้งานด้วยตนเอง</string>
     <string name="i18n_1309">ยินดีต้อนรับ</string>
-    <string name="i18n_1310">ยินดีต้อนรับสู่ FuxinTong</string>
-    <string name="i18n_1311">เรื่องใหญ่ในมหาวิทยาลัย fuccintcom ได้</string>
+    <string name="i18n_1310">ยินดีต้อนรับสู่ Fuxinkoudai</string>
+    <string name="i18n_1311">เรื่องใหญ่เรื่องเล็กในมหาวิทยาลัย จัดการได้ด้วย Fuxinkoudai</string>
     <string name="i18n_1312">ฝ่ายวิชาการ</string>
     <string name="i18n_1313">เชื่อมต่อบัญชีการศึกษา</string>
     <string name="i18n_1314">ใช้หมายเลขการศึกษาและรหัสผ่านของระบบการศึกษาของโรงเรียนเพื่อซิงค์หลักสูตรโดยอัตโนมัติ</string>
@@ -1330,7 +1329,7 @@
     <string name="i18n_1319">ดูตารางเรียนตามความเคยชินของคุณ</string>
     <string name="i18n_1320">ปรับการตั้งค่าที่ใช้บ่อย แล้วก็สามารถแก้ไขได้ใน \"ของฉัน\" หลังจากนี้</string>
     <string name="i18n_1321">สิทธิ์</string>
-    <string name="i18n_1322">เปิดใช้งานรายการเหล่านี้ ฟุกซินทงจะเข้าใจคุณมากขึ้น</string>
+    <string name="i18n_1322">เปิดใช้งานรายการเหล่านี้ Fuxinkoudai จะเข้าใจคุณมากขึ้น</string>
     <string name="i18n_1323">ทุกอย่างถูกออกแบบมาเพื่อให้ชีวิตในมหาวิทยาลัยของคุณง่ายขึ้น และสามารถปิดได้ทุกเมื่อในระบบการตั้งค่า</string>
     <string name="i18n_1324">เสร็จสิ้น</string>
     <string name="i18n_1325">ตั้งค่าแล้ว</string>
@@ -1362,7 +1361,7 @@
     <string name="i18n_1351">สามารถข้ามได้ และสามารถเพิ่มภายหลังได้</string>
     <string name="i18n_1352">หลังจากนั้นสามารถแก้ไขการตั้งค่าในส่วน \"ของฉัน\" ได้</string>
     <string name="i18n_1353">เลือกได้</string>
-    <string name="i18n_1354">ไอคอนแอปพลิเคชัน FuxinTong</string>
+    <string name="i18n_1354">ไอคอนแอปพลิเคชัน Fuxinkoudai</string>
     <string name="i18n_1355">การประสานงานการศึกษาและตารางเรียน</string>
     <string name="i18n_1356">ดูอุปกรณ์กับราคาและรายการราคา ตั้งค่าและชำระเงิน</string>
     <string name="i18n_1357">เข้าสู่ระบบและซิงค์หลักสูตร</string>
@@ -1578,7 +1577,7 @@
     <string name="personal_birthday">วันเกิด</string>
     <string name="personal_not_set">ยังไม่ได้ตั้งค่า</string>
     <string name="school_edit_title">ชื่อโรงเรียน</string>
-    <string name="school_default">Fujian Polytechnic of Information Technology</string>
+    <string name="school_default">โรงเรียนของฉัน</string>
     <string name="theme_motto_weather">ค่าเริ่มต้น (แสดงสภาพอากาศ)</string>
     <string name="theme_motto_custom">ข้อความกำหนดเอง</string>
     <string name="theme_motto_graduation">นับถอยหลังวันสำเร็จการศึกษา</string>
@@ -1593,8 +1592,6 @@
     <string name="widget_today_courses_desc">คาบเรียนวันนี้พร้อมเวลาและห้อง</string>
     <string name="widget_pickup_label">รหัสรับพัสดุ</string>
     <string name="widget_pickup_desc">แตะครั้งเดียวไปโค้ดรับพัสดุ Pinduoduo</string>
-    <string name="widget_dorm_label">เช็คอินหอพัก</string>
-    <string name="widget_dorm_desc">แตะครั้งเดียวไปหน้าเช็คอินหอพัก (กำลังทดสอบ)</string>
     <string name="widget_today_elec_label">ค่าไฟวันนี้</string>
     <string name="widget_today_elec_desc">หน่วยไฟที่ใช้ไปวันนี้</string>
     <string name="widget_remaining_elec_label">ค่าไฟคงเหลือ</string>

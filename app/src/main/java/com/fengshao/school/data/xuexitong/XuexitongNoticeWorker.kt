@@ -60,7 +60,7 @@ class XuexitongNoticeWorker(
 object XuexitongNoticeScheduler {
 
     const val WORK_NAME = "xuexitong_notice_poll"
-    const val PERIOD_MINUTES = 30L
+    const val PERIOD_MINUTES = 45L
 
     fun ensure(context: Context) {
         val request = PeriodicWorkRequestBuilder<XuexitongNoticeWorker>(
