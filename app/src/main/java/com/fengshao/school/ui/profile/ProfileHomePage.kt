@@ -93,7 +93,6 @@ internal fun ProfileHomePage(
     displayName: String,
     model: MainViewModel,
     onOpen: (ProfilePage) -> Unit,
-    onEditLanguage: () -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -239,7 +238,6 @@ internal fun ProfileHomePage(
                     color = InkDark,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    translate = false,
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
@@ -248,7 +246,6 @@ internal fun ProfileHomePage(
                     color = InkGray,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    translate = false,
                 )
                 Spacer(Modifier.height(10.dp))
                 Row(
@@ -353,13 +350,6 @@ internal fun ProfileHomePage(
                             coloredIconRes = R.drawable.douyin_icon,
                         ) { onOpen(ProfilePage.DOUYIN_NO_WM) }
                         SettingsItem(I18n.t(R.string.notify_perms_title), Icons.Outlined.Settings, divider = true) { onOpen(ProfilePage.APP) }
-                        val translating by com.fengshao.school.i18n.DynamicTranslator.translating.collectAsState()
-                        SettingsItem(
-                            I18n.t(R.string.lang_title),
-                            Icons.Outlined.Language,
-                            subtitle = I18n.t(R.string.lang_subtitle),
-                            value = languageValue(), divider = true, showLoading = translating,
-                        ) { onEditLanguage() }
                         SettingsItem(
                             I18n.tri("检查更新", "Check for updates", "ตรวจสอบการอัปเดต"),
                             Icons.Outlined.SystemUpdate,

@@ -16,7 +16,7 @@ import com.fengshao.school.data.log.AppLog
 import com.fengshao.school.data.local.CourseChangeStore
 import com.fengshao.school.data.local.CourseNoteStore
 import com.fengshao.school.data.local.SettingsStore
-import com.fengshao.school.data.xuexitong.XuexitongRepository
+import com.fengshao.school.data.notice.XuexitongRepository
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.time.Duration
@@ -44,15 +44,16 @@ class TimetableApp : Application() {
         AppLog.init(this)
         AppLog.i(
             "App",
-            "启动 福信通 ${BuildConfig.VERSION_NAME}(${BuildConfig.VERSION_CODE}) pkg=$packageName " +
+            "启动 福信口袋 ${BuildConfig.VERSION_NAME}(${BuildConfig.VERSION_CODE}) pkg=$packageName " +
                 "android=${Build.VERSION.RELEASE} sdk=${Build.VERSION.SDK_INT} " +
                 "device=${Build.MANUFACTURER} ${Build.MODEL}",
         )
         container = AppContainer(this)
         // 残血版 / 满血版 运行时开关（默认残血版；关于页版本号连点 8 下切换）
-        com.fengshao.school.data.guard.FullMode.init(this)
+        com.fengshao.school.data.local.FullMode.init(this)
         com.fengshao.school.i18n.I18n.init(this)
-        com.fengshao.school.i18n.DynamicTranslator.init(this)
+        // 上次进程被杀时残留的洗衣机倒计时通知：无进行中洗涤/已过结束时刻就撤掉
+        runCatching { com.fengshao.school.notify.WasherTimerNotifier.reconcileStale(this) }
         // 进程刚起来时把笔记提醒排上：闹钟被系统清掉（强停/重启）后也能恢复
         // 读的是几十条的小 JSON，仍放后台线程，避免拖慢冷启动首帧
         Thread { runCatching { com.fengshao.school.notify.NoteReminders.reschedule(this) } }.start()

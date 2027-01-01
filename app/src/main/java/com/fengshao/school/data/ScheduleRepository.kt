@@ -29,7 +29,7 @@ import org.json.JSONObject
 import java.time.LocalDate
 
 /**
- * 课表仓库：直连福建信息职业技术学院「福信智慧教务」（jw-api.fjpit.com）。
+ * 课表仓库：直连本校「智慧教务」（jw-api.fjpit.com）。
  *
  * 实现要点：
  * - 全部使用 OkHttp + JSON 解析，无需内嵌脚本引擎；
@@ -367,13 +367,13 @@ class ScheduleRepository(
             when {
                 oldList == null -> out += CourseChange(
                     type = ChangeType.ADDED, course = name,
-                    detail = "新增 ${newList.minByOrNull { it.startPeriod }!!.slotDesc()}",
+                    detail = "新增 ${newList.minByOrNull { it.startPeriod }?.slotDesc().orEmpty()}",
                     detectedAt = now,
                 )
                 oldList.map { key(it) to it.place }.toSet() !=
                     newList.map { key(it) to it.place }.toSet() -> {
-                    val o = oldList.minByOrNull { it.startPeriod }!!
-                    val n = newList.minByOrNull { it.startPeriod }!!
+                    val o = oldList.minByOrNull { it.startPeriod } ?: continue
+                    val n = newList.minByOrNull { it.startPeriod } ?: continue
                     out += CourseChange(
                         type = ChangeType.CHANGED, course = name,
                         detail = "${o.slotDesc()} → ${n.slotDesc()}",
@@ -386,7 +386,7 @@ class ScheduleRepository(
             if (name !in newByName) {
                 out += CourseChange(
                     type = ChangeType.REMOVED, course = name,
-                    detail = "取消 ${oldList.minByOrNull { it.startPeriod }!!.slotDesc()}",
+                    detail = "取消 ${oldList.minByOrNull { it.startPeriod }?.slotDesc().orEmpty()}",
                     detectedAt = now,
                 )
             }

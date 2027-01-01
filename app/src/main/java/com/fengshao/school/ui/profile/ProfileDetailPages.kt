@@ -232,8 +232,8 @@ internal fun AboutPage(
                 lastVersionTapAt = now
                 if (versionTaps >= 8) {
                     versionTaps = 0
-                    val next = !com.fengshao.school.data.guard.FullMode.enabled
-                    com.fengshao.school.data.guard.FullMode.setFullMode(next)
+                    val next = !com.fengshao.school.data.local.FullMode.enabled
+                    com.fengshao.school.data.local.FullMode.setFullMode(next)
                     com.fengshao.school.data.log.AppLog.event("DevMode", "toggle", "enabled" to next)
                     android.widget.Toast.makeText(
                         fullModeCtx,

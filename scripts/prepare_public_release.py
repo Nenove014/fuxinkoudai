@@ -10,11 +10,14 @@ import sys
 PROJECT = Path(__file__).resolve().parents[1]
 FILES = (
     '.gitignore', 'README.md', 'BUILD.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md',
+    'PRIVACY.md', 'SECURITY.md',
     'build.gradle.kts', 'settings.gradle.kts', 'gradle.properties', 'gradlew', 'gradlew.bat',
     'keystore.properties.example', 'app/build.gradle.kts',
     'app/proguard-rules.pro', 'app/obfuscation-dictionary.txt', 'app/libs/closed.aar',
     'docs/RELEASE_NOTES.md', 'docs/app_icon.png', 'docs/banner.svg',
-    'scripts/prepare_public_release.py', 'scripts/verify_release.py',
+    'docs/icon-src/app_icon_1254.png',
+    'scripts/build_release.py', 'scripts/harden_release.py', 'scripts/prepare_public_release.py',
+    'scripts/stamp_release.py', 'scripts/verify_release.py',
 )
 # 本机私有构建参数不进公开快照（如指向开发者磁盘的 aapt2 覆盖）
 GRADLE_PROPERTIES_DROP_PREFIXES = ('android.aapt2FromMavenOverride',)

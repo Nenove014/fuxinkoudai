@@ -73,7 +73,7 @@ import kotlin.math.roundToInt
 
 internal const val PROFILE_AVATAR_FILE = "profile_avatar.jpg"
 
-/** 把相册选中的图片居中裁成正方形、缩到 320px 存 JPEG；默认存首页头像，也可指定独立文件名（如归寝打卡头像）。 */
+/** 把相册选中的图片居中裁成正方形、缩到 320px 存 JPEG；默认存首页头像，也可指定独立文件名。 */
 internal fun saveProfileAvatar(
     context: android.content.Context,
     uri: Uri,
@@ -147,6 +147,10 @@ internal fun ProfileThemePage(settings: AppSettings, model: MainViewModel) {
     var gender by remember(settings.profileGender) {
         mutableStateOf(settings.profileGender)
     }
+    // 本专业学费（元/学年）：空 = 按教务专业名自动匹配；课程洞察按 学年 ÷ 2 换算每学期
+    var yearlyFee by remember(settings.tuitionFee) {
+        mutableStateOf(if (settings.tuitionFee > 0) settings.tuitionFee.toString() else "")
+    }
     val previewSpin = rememberAvatarSpinAngleState(spinSpeed, spinClockwise, enabled = avatar != null)
 
     LaunchedEffect(settings.profileAvatarVersion) {
@@ -171,7 +175,8 @@ internal fun ProfileThemePage(settings: AppSettings, model: MainViewModel) {
         signature.trim() != settings.profileSignature ||
         mode != settings.profileMottoMode || corner != settings.profileAvatarCorner ||
         spinSpeed != settings.profileAvatarSpinSpeed || spinClockwise != settings.profileAvatarSpinClockwise ||
-        gender != settings.profileGender
+        gender != settings.profileGender ||
+        yearlyFee.trim() != (if (settings.tuitionFee > 0) settings.tuitionFee.toString() else "")
     val previewCaption = when (mode) {
         "custom" -> motto.trim().ifBlank { I18n.t(R.string.theme_preview_caption) }
         "graduation" -> SpecialDates.graduationCaption(settings.graduationEpochDay)
@@ -344,6 +349,34 @@ internal fun ProfileThemePage(settings: AppSettings, model: MainViewModel) {
         }
     }
 
+    // 本专业学费（元/学年）：课程洞察按 学年 ÷ 2 换算每学期学费；留空则按教务专业名自动匹配
+    SettingsSection(I18n.tri("本专业学费", "Major tuition", "ค่าเล่าเรียนสาขา")) {
+        Column(Modifier.fillMaxWidth().padding(14.dp)) {
+            OutlinedTextField(
+                value = yearlyFee,
+                onValueChange = { input -> yearlyFee = input.filter { it.isDigit() }.take(6) },
+                singleLine = true,
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Number,
+                ),
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(I18n.tri("本专业学费（元/学年）", "Major tuition (yuan / year)", "ค่าเล่าเรียน (หยวน/ปี)")) },
+                placeholder = {
+                    Text(
+                        I18n.tri("留空自动识别，如 6000 / 7200", "Leave empty to auto-detect, e.g. 6000 / 7200", "เว้นว่างเพื่อตรวจอัตโนมัติ เช่น 6000 / 7200"),
+                        fontSize = 12.sp,
+                    )
+                },
+                supportingText = {
+                    Text(
+                        I18n.tri("课程洞察按 学年 ÷ 2 计算每学期学费（如 6000 → 3000/学期）", "Insights use year ÷ 2 per semester (6000 → 3000/semester)", "คำนวณต่อเทอม = ปี ÷ 2 (6000 → 3000/เทอม)"),
+                        fontSize = 11.sp,
+                    )
+                },
+            )
+        }
+    }
+
     // 名称下方文案：可选默认天气 / 自定义文案 / 毕业倒计时 / 生日倒计时（仅课程首页）
     SettingsSection(I18n.t(R.string.theme_caption)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp)) {
@@ -471,6 +504,7 @@ internal fun ProfileThemePage(settings: AppSettings, model: MainViewModel) {
                 spinSpeed = 0
                 spinClockwise = true
                 gender = "male"
+                yearlyFee = ""
                 scope.launch {
                     model.setProfileHeader(
                         "", "", mottoMode = "weather", avatarCorner = 50,
@@ -478,6 +512,7 @@ internal fun ProfileThemePage(settings: AppSettings, model: MainViewModel) {
                     )
                     model.setProfileSignature("")
                     model.setProfileGender("male")
+                    model.setTuitionFee(0)
                 }
             },
             modifier = Modifier.weight(1f),
@@ -490,6 +525,7 @@ internal fun ProfileThemePage(settings: AppSettings, model: MainViewModel) {
                 )
                 model.setProfileSignature(signature)
                 model.setProfileGender(gender)
+                model.setTuitionFee(yearlyFee.trim().toIntOrNull()?.takeIf { it > 0 } ?: 0)
             },
             enabled = dirty,
             modifier = Modifier.weight(1f),

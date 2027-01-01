@@ -14,6 +14,9 @@ object WidgetClicks {
     /** 取件码快捷小组件点击：值为 "pinduoduo" / "taobao" */
     const val EXTRA_OPEN_PICKUP = "com.fengshao.school.widget.EXTRA_OPEN_PICKUP"
 
+    /** 点击小组件直接打开课程页右侧抽屉指定栏（0 课表 / 1 通知 / 2 德育分 / 3 洞察 / … / 9 抖音 / 10 豆包） */
+    const val EXTRA_OPEN_DRAWER = "com.fengshao.school.widget.EXTRA_OPEN_DRAWER"
+
     private const val RC_OPEN_APP = 1001
     private const val RC_OPEN_COURSE_BASE = 2000
 

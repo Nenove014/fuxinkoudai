@@ -1,6 +1,6 @@
-福信通 / 开源许可说明
+福信口袋 / 开源许可说明
 
-福信通本身采用 MIT 协议，见 LICENSE。以下第三方组件仍遵循各自许可证。
+福信口袋本身采用 MIT 协议，见 LICENSE。以下第三方组件仍遵循各自许可证。
 
 本机主要依赖：
 - AndroidX / Jetpack Compose / DataStore / WorkManager：Apache-2.0
@@ -8,7 +8,6 @@
 - OkHttp / Okio：Apache-2.0
 - PickTool：MIT（下附许可）
 - backdrop / shapes：Apache-2.0
-- Google ML Kit Translate：Google APIs 服务条款（随 APK 内置英⇄中、英⇄泰离线翻译模型，版权归 Google 所有）
 
 ## PickTool
 

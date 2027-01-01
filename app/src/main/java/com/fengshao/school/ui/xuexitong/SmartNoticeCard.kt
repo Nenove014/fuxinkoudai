@@ -58,8 +58,8 @@ import androidx.compose.ui.unit.sp
 import com.fengshao.school.data.model.CourseBlock
 import com.fengshao.school.data.xuexitong.NoticeCategory
 import com.fengshao.school.data.xuexitong.NoticeFormat
-import com.fengshao.school.data.xuexitong.TaskItem
-import com.fengshao.school.data.xuexitong.TaskStatus
+import com.fengshao.school.data.notice.TaskItem
+import com.fengshao.school.data.notice.TaskStatus
 import com.fengshao.school.data.xuexitong.XuexitongNotice
 import com.fengshao.school.ui.glass.GlassElevation
 import com.fengshao.school.ui.glass.liquidGlassSurface

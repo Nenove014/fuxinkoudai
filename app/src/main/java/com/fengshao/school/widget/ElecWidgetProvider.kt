@@ -9,8 +9,8 @@ import android.content.Intent
 import android.widget.RemoteViews
 import com.fengshao.school.MainActivity
 import com.fengshao.school.R
-import com.fengshao.school.data.elec.ElecStore
-import com.fengshao.school.data.elec.ElecUsageStore
+import com.fengshao.school.data.local.ElecStore
+import com.fengshao.school.data.local.ElecUsageStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

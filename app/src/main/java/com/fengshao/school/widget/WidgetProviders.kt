@@ -64,18 +64,20 @@ abstract class BaseWidgetProvider : AppWidgetProvider() {
     }
 
     companion object {
-        /** 当前桌面上是否有任何本 App 的 Widget（含全部 8 个 provider） */
+        /** 当前桌面上是否有任何本 App 的 Widget（含全部 provider） */
         fun anyBound(context: Context): Boolean =
             listOf(
                 Widget2x2Provider::class.java,
                 Widget4x2Provider::class.java,
                 GraduationWidgetProvider::class.java,
                 BirthdayWidgetProvider::class.java,
-                TodayCoursesWidgetProvider::class.java,
                 PickupWidgetProvider::class.java,
-                DormWidgetProvider::class.java,
-                TodayElecWidgetProvider::class.java,
                 ElecWidgetProvider::class.java,
+                MoralWidgetProvider::class.java,
+                DouyinWidgetProvider::class.java,
+                DoubaoWidgetProvider::class.java,
+                InsightWidgetProvider::class.java,
+                WasherWidgetProvider::class.java,
             ).any { cls ->
                 AppWidgetManager.getInstance(context)
                     ?.getAppWidgetIds(ComponentName(context, cls))?.isNotEmpty() == true

@@ -24,7 +24,9 @@ object WidgetWeather {
     private const val FRESH_MS = 15 * 60 * 1000L
 
     private val http: OkHttpClient by lazy {
-        OkHttpClient.Builder().callTimeout(5, TimeUnit.SECONDS).build()
+        com.fengshao.school.data.net.NetworkCore.client.newBuilder()
+            .callTimeout(5, TimeUnit.SECONDS)
+            .build()
     }
 
     fun cached(context: Context): Info? {

@@ -1,6 +1,6 @@
-福信通 / 开源许可说明
+福信口袋 / 开源许可说明
 
-福信通采用 MIT 协议；以下第三方组件仍遵循各自许可证。
+福信口袋采用 MIT 协议；以下第三方组件仍遵循各自许可证。
 
 本机主要依赖：
 - AndroidX / Jetpack Compose / DataStore / WorkManager：Apache-2.0

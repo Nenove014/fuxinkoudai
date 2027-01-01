@@ -33,7 +33,7 @@ data class UpdateInfo(
  */
 class UpdateChecker(
     private val apiBase: String = "https://api.github.com",
-    // 更新仓库：如仓库名不是 fuxintong，改这里的两处常量即可。
+    // 更新仓库：如仓库名变更，改这里的两处常量即可。
     private val owner: String = OWNER,
     private val repo: String = REPO,
     private val currentVersion: String,
@@ -46,7 +46,7 @@ class UpdateChecker(
         val request = Request.Builder()
             .url("$apiBase/repos/$owner/$repo/releases/latest")
             .header("Accept", "application/vnd.github+json")
-            .header("User-Agent", "fuxintong-android/$currentVersion")
+            .header("User-Agent", "fuxinkoudai-android/$currentVersion")
             .build()
         val response = try {
             http.newCall(request).execute()
@@ -82,7 +82,7 @@ class UpdateChecker(
                 if (version.isBlank()) throw IOException(I18n.tri("版本号无法识别", "Unrecognized version number", "ไม่รู้จักหมายเลขเวอร์ชัน"))
                 UpdateInfo(
                     version = version,
-                    title = json.optString("name").ifBlank { "福信通 $version" },
+                    title = json.optString("name").ifBlank { "福信口袋 $version" },
                     notes = json.optString("body").trim(),
                     pageUrl = json.optString("html_url").ifBlank { "https://github.com/$owner/$repo/releases" },
                     apkUrl = json.optJSONArray("assets")
@@ -104,7 +104,7 @@ class UpdateChecker(
     companion object {
         /** 复用一个连接池/线程池，避免每次检查都新建 OkHttpClient */
         private val sharedClient: OkHttpClient by lazy {
-            OkHttpClient.Builder()
+            com.fengshao.school.data.net.NetworkCore.client.newBuilder()
                 .connectTimeout(10, TimeUnit.SECONDS)
                 .readTimeout(15, TimeUnit.SECONDS)
                 .retryOnConnectionFailure(true)
@@ -116,7 +116,7 @@ class UpdateChecker(
 
         /** GitHub 账户与仓库名（仓库改名时只改这两行） */
         const val OWNER = "Nenove014"
-        const val REPO = "fuxintong"
+        const val REPO = "fuxinkoudai"
 
         /** "v1.2.0" / "1.2.0-beta" -> "1.2.0" */
         fun normalizeVersion(raw: String): String =

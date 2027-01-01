@@ -39,6 +39,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import com.fengshao.school.ui.glass.LiquidOutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Surface
 import com.fengshao.school.i18n.Text
 import com.fengshao.school.ui.glass.LiquidTextButton
@@ -75,8 +76,8 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.widget.Toast
-import com.fengshao.school.data.elec.ElecDayUsage
-import com.fengshao.school.data.elec.ElecUsageStats
+import com.fengshao.school.data.local.ElecDayUsage
+import com.fengshao.school.data.local.ElecUsageStats
 import com.fengshao.school.ui.glass.liquidGlassPanel
 import com.fengshao.school.ui.theme.CardWhite
 import com.fengshao.school.ui.theme.InkDark
@@ -202,7 +203,7 @@ private fun ElecQuantitySection(s: ElecUiState, model: ElecViewModel) {
         SimpleDateFormat("MM/dd HH:mm", Locale.CHINA).format(Date(updatedAt))
     } else I18n.t(R.string.i18n_0212)
     val low = s.quantity.isNotBlank() && s.quantity.toDoubleOrNull()?.let { it <= 5.0 } == true
-    val authorDevice = com.fengshao.school.data.guard.FullMode.isFullMode()
+    val devMode = com.fengshao.school.data.local.FullMode.isFullMode()
 
     LifeCard {
         Row(
@@ -256,7 +257,7 @@ private fun ElecQuantitySection(s: ElecUiState, model: ElecViewModel) {
         val daysValue = when {
             daysLeft == null -> "--"
             daysLeft < 1.0 -> "<1"
-            else -> daysLeft.toInt().coerceAtMost(99).toString()
+            else -> daysLeft.roundToInt().coerceAtMost(99).toString()
         }
         ElecStatCard(
             modifier = Modifier.weight(1f),
@@ -274,7 +275,7 @@ private fun ElecQuantitySection(s: ElecUiState, model: ElecViewModel) {
 
     ElecUsageChartCard(stats)
 
-    if (authorDevice) {
+    if (devMode) {
         LiquidButton(
             onClick = model::openRecharge,
             enabled = !s.busy,
@@ -287,7 +288,7 @@ private fun ElecQuantitySection(s: ElecUiState, model: ElecViewModel) {
             Text(I18n.t(R.string.i18n_0218), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         }
     } else {
-        // 普通用户：充值电费入口不隐藏，展示为灰色「充值电费（暂不可用）」，点击弹 Toast 说明
+        // 普通用户：充值通道暂不可用，置灰按钮并弹 Toast 提示
         val toastCtx = androidx.compose.ui.platform.LocalContext.current
         LiquidButton(
             onClick = {
@@ -432,7 +433,8 @@ private fun UsageRangeToggle(range: Int, onChange: (Int) -> Unit) {
                 // 7天 / 30天 统一白底轨道（不用绿底），只靠白色胶囊滑块位置区分状态
                 drawRoundRect(
                     brush = Brush.horizontalGradient(
-                        listOf(Color(0xFFD9DDE5), Color(0xFFE8EBF1), Color(0xFFF1F3F7))
+                        if (IsDark) listOf(Color(0xFF2A2F38), Color(0xFF333B48), Color(0xFF3D4656))
+                        else listOf(Color(0xFFD9DDE5), Color(0xFFE8EBF1), Color(0xFFF1F3F7))
                     ),
                     cornerRadius = CornerRadius(size.height / 2f),
                 )
@@ -480,7 +482,9 @@ private fun UsageRangeToggle(range: Int, onChange: (Int) -> Unit) {
                         label,
                         fontSize = 12.sp,
                         fontWeight = if (slotActive) FontWeight.SemiBold else FontWeight.Medium,
-                        color = if (slotActive) Color(0xFF1C1C1E) else Color(0xFF8A919E),
+                        // 滑块始终是白色胶囊：选中文字固定深色，深色模式下才不会白字压白底
+                        color = if (slotActive) Color(0xFF1C1C1E)
+                        else if (IsDark) Color(0xFF9AA3B0) else Color(0xFF8A919E),
                     )
                 }
             }
@@ -675,7 +679,8 @@ private fun RoomPicker(s: ElecUiState, model: ElecViewModel) {
     // 已有有效电量时，选择器是「换房间」入口，可取消退回电量卡；
     // 否则选择器是默认首屏，没处可退，右上角改为退出登录。
     val canCancelToCard = s.quantity.isNotBlank()
-    val authorDevice = com.fengshao.school.data.guard.FullMode.isFullMode()
+    val devMode = com.fengshao.school.data.local.FullMode.isFullMode()
+    var confirmRoom by remember { mutableStateOf<ElecRoom?>(null) }
     LifeCard {
         Row(
             Modifier.fillMaxWidth(),
@@ -712,9 +717,37 @@ private fun RoomPicker(s: ElecUiState, model: ElecViewModel) {
         }
         if (s.pickedLevel != null) {
             Spacer(Modifier.height(12.dp))
-            PickerLevel(title = I18n.t(R.string.i18n_0226), items = s.roomList, picked = s.pickedRoom, busy = s.busy) {
-                model.pickRoom(it)
+            PickerLevel(title = I18n.t(R.string.i18n_0226), items = s.roomList, picked = s.pickedRoom, busy = s.busy) { room ->
+                // 已有房间时换房间会改写计费 scope，先二次确认
+                if (canCancelToCard && room.id.trim() != s.roomVerify) confirmRoom = room else model.pickRoom(room)
             }
+        }
+        confirmRoom?.let { room ->
+            AlertDialog(
+                onDismissRequest = { confirmRoom = null },
+                title = { Text(I18n.tri("更换房间", "Change room", "เปลี่ยนห้อง"), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = InkDark) },
+                text = {
+                    Text(
+                        I18n.tri(
+                            "确认切换到「${room.name}」？切换后将改为查询该房间的电量，原房间用量统计仍按原房间独立保留。",
+                            "Switch to \"${room.name}\"? Electricity usage will be queried for the new room.",
+                            "ยืนยันเปลี่ยนเป็น \"${room.name}\"?",
+                        ),
+                        fontSize = 14.sp, color = InkMid,
+                    )
+                },
+                confirmButton = {
+                    LiquidTextButton(onClick = { confirmRoom = null; model.pickRoom(room) }) {
+                        Text(I18n.tri("确认更换", "Confirm", "ยืนยัน"), color = ServiceWash.ink, fontWeight = FontWeight.SemiBold)
+                    }
+                },
+                dismissButton = {
+                    LiquidTextButton(onClick = { confirmRoom = null }) {
+                        Text(I18n.tri("取消", "Cancel", "ยกเลิก"), color = InkGray)
+                    }
+                },
+                containerColor = CardWhite,
+            )
         }
         // 选中房间后，剩余电量就地显示在房间列表下方（一页看完，不跳独立卡片）
         if (s.pickedRoom != null && !s.busy) {
@@ -739,7 +772,7 @@ private fun RoomPicker(s: ElecUiState, model: ElecViewModel) {
                 Spacer(Modifier.size(6.dp))
                 Text(s.unit.ifBlank { I18n.t(R.string.i18n_0019) }, fontSize = 17.sp, color = InkMid)
             }
-            if (authorDevice) {
+            if (devMode) {
                 Spacer(Modifier.height(14.dp))
                 LiquidButton(
                     onClick = model::openRecharge,
@@ -842,7 +875,7 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
  * 三个渠道按可用性排序展示：
  *
  *
- *  - 官方收银台：兜底，跳出福信通由完美校园完成，两渠道通吃
+ *  - 官方收银台：兜底，跳出本应用由完美校园完成，两渠道通吃
  */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
@@ -916,113 +949,142 @@ private fun RechargePanel(s: ElecUiState, model: ElecViewModel) {
         Spacer(Modifier.height(20.dp))
         val amtText = s.amountYuan
         val ready = s.validAmount && s.idserial.isNotBlank() && !s.paying
+        val devMode = com.fengshao.school.data.local.FullMode.isFullMode()
 
-        // 未装完美校园：微信支付与官方收银台都依赖完美校园的支付通道，先给出明确引导。
-        // （不要用「宿主用户对接异常」这类看不懂的话；写清楚为什么需要、去哪装。）
-        if (!s.hostCashierReady) {
-            Surface(
-                color = if (IsDark) Color(0xFF3A301E) else Color(0xFFFFF7E6),
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(Modifier.padding(14.dp)) {
-                    Text(I18n.t(R.string.i18n_0233), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = InkDark)
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        I18n.tri(
-                            "学校云缴费的微信支付与官方收银台都通过完美校园的支付通道完成，本机未检测到完美校园。",
-                            "WeChat Pay and the campus cashier for school cloud payment both go through Wanmei Campus; it was not detected on this phone.",
-                            "WeChat Pay และแคชเชียร์ของระบบชำระเงินโรงเรียน ต้องผ่านแอป Wanmei Campus ซึ่งไม่พบในเครื่องนี้",
-                        ) + "\n" + I18n.t(R.string.i18n_0235),
-                        fontSize = 12.sp, color = InkMid, lineHeight = 18.sp,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    LiquidOutlinedButton(
-                        onClick = {
-                            val opened = runCatching {
-                                context.startActivity(
-                                    Intent(
-                                        Intent.ACTION_VIEW,
-                                        android.net.Uri.parse("market://details?id=com.newcapec.mobile.ncp"),
-                                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                )
-                            }.isSuccess
-                            if (!opened) {
-                                Toast.makeText(context, I18n.t(R.string.i18n_0236), Toast.LENGTH_SHORT).show()
-                            }
-                        },
-                        shape = RoundedCornerShape(12.dp),
-                    ) { Text(I18n.t(R.string.i18n_0237), fontSize = 13.sp) }
+        if (devMode) {
+            // 开发者模式：保留三渠道（微信 / 官方收银台 / 支付宝）
+            // 未装完美校园：微信支付与官方收银台都依赖完美校园的支付通道，先给出明确引导。
+            // （不要用「宿主用户对接异常」这类看不懂的话；写清楚为什么需要、去哪装。）
+            if (!s.hostCashierReady) {
+                Surface(
+                    color = if (IsDark) Color(0xFF3A301E) else Color(0xFFFFF7E6),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(Modifier.padding(14.dp)) {
+                        Text(I18n.t(R.string.i18n_0233), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = InkDark)
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            I18n.tri(
+                                "学校云缴费的微信支付与官方收银台都通过完美校园的支付通道完成，本机未检测到完美校园。",
+                                "WeChat Pay and the campus cashier for school cloud payment both go through Wanmei Campus; it was not detected on this phone.",
+                                "WeChat Pay และแคชเชียร์ของระบบชำระเงินโรงเรียน ต้องผ่านแอป Wanmei Campus ซึ่งไม่พบในเครื่องนี้",
+                            ) + "\n" + I18n.t(R.string.i18n_0235),
+                            fontSize = 12.sp, color = InkMid, lineHeight = 18.sp,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        LiquidOutlinedButton(
+                            onClick = {
+                                val opened = runCatching {
+                                    context.startActivity(
+                                        Intent(
+                                            Intent.ACTION_VIEW,
+                                            android.net.Uri.parse("market://details?id=com.newcapec.mobile.ncp"),
+                                        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    )
+                                }.isSuccess
+                                if (!opened) {
+                                    Toast.makeText(context, I18n.t(R.string.i18n_0236), Toast.LENGTH_SHORT).show()
+                                }
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                        ) { Text(I18n.t(R.string.i18n_0237), fontSize = 13.sp) }
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+            }
+
+            if (s.wxHostReady) {
+                LiquidButton(
+                    onClick = { model.pay(ElecViewModel.PayChannel.WECHAT) },
+                    enabled = ready,
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = ServiceWash.action, contentColor = Color.White,
+                    ),
+                ) {
+                    if (s.paying) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp,
+                        color = Color.White)
+                    else Text(I18n.tri("微信支付 ￥$amtText", "WeChat Pay ¥$amtText", "WeChat Pay ¥$amtText"), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                }
+                Spacer(Modifier.height(10.dp))
+            } else {
+                // 未装微信或完美校园时保留占位按钮，点不了但能看到缺失项
+                LiquidOutlinedButton(
+                    onClick = { model.pay(ElecViewModel.PayChannel.WECHAT) },
+                    enabled = ready && s.wxHostReady,
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                    shape = RoundedCornerShape(16.dp),
+                ) { Text(I18n.t(R.string.i18n_0238), fontSize = 14.sp) }
+                Spacer(Modifier.height(10.dp))
+            }
+            // 官方收银台：两渠道都能走，代价是跳出应用由完美校园完成支付
+            if (s.wxHostReady) {
+                LiquidOutlinedButton(
+                    onClick = { model.pay(ElecViewModel.PayChannel.HOST) },
+                    enabled = ready && s.hostCashierReady,
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                    shape = RoundedCornerShape(16.dp),
+                ) { Text(I18n.t(R.string.i18n_0239), fontSize = 14.sp) }
+            } else {
+                LiquidButton(
+                    onClick = { model.pay(ElecViewModel.PayChannel.HOST) },
+                    enabled = ready && s.hostCashierReady,
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = ServiceWash.action, contentColor = Color.White,
+                    ),
+                ) {
+                    if (s.paying) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp,
+                        color = Color.White)
+                    else Text(if (ready) I18n.tri("官方收银台 ￥$amtText", "Campus Cashier ¥$amtText", "แคชเชียร์ ¥$amtText")
+                        else I18n.tri("官方收银台（微信/支付宝）", "Campus Cashier (WeChat/Alipay)", "แคชเชียร์ (WeChat/Alipay)"),
+                        fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
-            Spacer(Modifier.height(14.dp))
-        }
 
-        if (s.wxHostReady) {
-            LiquidButton(
-                onClick = { model.pay(ElecViewModel.PayChannel.WECHAT) },
+            Spacer(Modifier.height(10.dp))
+            LiquidOutlinedButton(
+                onClick = { model.pay(ElecViewModel.PayChannel.ALIPAY, activity) },
                 enabled = ready,
                 modifier = Modifier.fillMaxWidth().height(52.dp),
                 shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = ServiceWash.action, contentColor = Color.White,
-                ),
             ) {
-                if (s.paying) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp,
-                    color = Color.White)
-                else Text(I18n.tri("微信支付 ￥$amtText", "WeChat Pay ¥$amtText", "WeChat Pay ¥$amtText"), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text(I18n.tri("支付宝支付 ￥$amtText（通道可能不可用）", "Alipay ¥$amtText (channel may be unavailable)", "Alipay ¥$amtText (ช่องทางอาจใช้ไม่ได้)"), fontSize = 14.sp)
             }
-            Spacer(Modifier.height(10.dp))
         } else {
-            // 未装微信或完美校园时保留占位按钮，点不了但能看到缺失项
-            LiquidOutlinedButton(
-                onClick = { model.pay(ElecViewModel.PayChannel.WECHAT) },
-                enabled = ready && s.wxHostReady,
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-                shape = RoundedCornerShape(16.dp),
-            ) { Text(I18n.t(R.string.i18n_0238), fontSize = 14.sp) }
-            Spacer(Modifier.height(10.dp))
-        }
-        // 官方收银台：两渠道都能走，代价是跳出福信通由完美校园完成支付
-        if (s.wxHostReady) {
-            LiquidOutlinedButton(
-                onClick = { model.pay(ElecViewModel.PayChannel.HOST) },
-                enabled = ready && s.hostCashierReady,
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-                shape = RoundedCornerShape(16.dp),
-            ) { Text(I18n.t(R.string.i18n_0239), fontSize = 14.sp) }
-        } else {
+            // 普通用户：支付宝通道暂不可用（小程序 token 限制），置灰提示
             LiquidButton(
-                onClick = { model.pay(ElecViewModel.PayChannel.HOST) },
-                enabled = ready && s.hostCashierReady,
+                onClick = {
+                    android.widget.Toast.makeText(
+                        context,
+                        I18n.tri("充值电费暂不可用", "Electricity recharge is unavailable", "การเติมค่าไฟฟ้ายังใช้ไม่ได้"),
+                        android.widget.Toast.LENGTH_SHORT,
+                    ).show()
+                },
+                enabled = true,
                 modifier = Modifier.fillMaxWidth().height(52.dp),
                 shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = ServiceWash.action, contentColor = Color.White,
+                    containerColor = if (IsDark) Color(0xFF2C2C33) else Color(0xFFE6E6EC),
+                    contentColor = if (IsDark) Color(0x99FFFFFF) else Color(0xFF9B9BA3),
                 ),
             ) {
-                if (s.paying) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp,
-                    color = Color.White)
-                else Text(if (ready) I18n.tri("官方收银台 ￥$amtText", "Campus Cashier ¥$amtText", "แคชเชียร์ ¥$amtText")
-                    else I18n.tri("官方收银台（微信/支付宝）", "Campus Cashier (WeChat/Alipay)", "แคชเชียร์ (WeChat/Alipay)"),
-                    fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    I18n.tri("充值电费（暂不可用）", "Recharge (Unavailable)", "เติมค่าไฟ (ไม่พร้อมใช้งาน)"),
+                    fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                )
             }
         }
-
-        Spacer(Modifier.height(10.dp))
-        LiquidOutlinedButton(
-            onClick = { model.pay(ElecViewModel.PayChannel.ALIPAY, activity) },
-            enabled = ready,
-            modifier = Modifier.fillMaxWidth().height(52.dp),
-            shape = RoundedCornerShape(16.dp),
-        ) {
-            Text(I18n.tri("支付宝支付 ￥$amtText（通道可能不可用）", "Alipay ¥$amtText (channel may be unavailable)", "Alipay ¥$amtText (ช่องทางอาจใช้ไม่ได้)"), fontSize = 14.sp)
+        if (devMode) {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                I18n.t(R.string.i18n_0240),
+                fontSize = 11.sp, color = InkGray,
+            )
         }
-        Spacer(Modifier.height(4.dp))
-        Text(
-            I18n.t(R.string.i18n_0240),
-            fontSize = 11.sp, color = InkGray,
-        )
 
         if (s.payResult != null) {
             Spacer(Modifier.height(14.dp))
@@ -1061,10 +1123,10 @@ private fun RechargePanel(s: ElecUiState, model: ElecViewModel) {
  * 电费登录卡。
  *
  * 默认验证码登录（忘记密码也能用）；下面是账号密码登录的切换入口。
- * 凭据只加密存本机，不上传，也不写进源码。
  */
 @Composable
 private fun ElecLogin(s: ElecUiState, model: ElecViewModel) {
+    val smsSec by model.smsSeconds.collectAsStateWithLifecycle()
     LifeCard {
         Text(I18n.t(R.string.i18n_0243), fontSize = 21.sp, fontWeight = FontWeight.Bold, color = InkDark)
         if (s.addingAccount) {
@@ -1119,12 +1181,12 @@ private fun ElecLogin(s: ElecUiState, model: ElecViewModel) {
                     )
                     LiquidTextButton(
                         onClick = model::sendSms,
-                        enabled = !s.busy && s.smsSeconds == 0,
+                        enabled = !s.busy && smsSec == 0,
                         modifier = Modifier.height(56.dp),
                     ) {
                         Text(
-                            if (s.smsSeconds > 0) I18n.tri("${s.smsSeconds}s 后重发", "Resend in ${s.smsSeconds}s", "ส่งอีกครั้งใน ${s.smsSeconds}s") else I18n.tri("发送验证码", "Send code", "ส่งรหัส"),
-                            fontSize = 12.sp,
+                            if (smsSec > 0) I18n.tri("${smsSec}s 后重发", "Resend in ${smsSec}s", "ส่งอีกครั้งใน ${smsSec}s") else I18n.tri("发送验证码", "Send code", "ส่งรหัส"),
+                            fontSize = 12.sp, maxLines = 1, softWrap = false,
                         )
                     }
                 }
@@ -1156,12 +1218,12 @@ private fun ElecLogin(s: ElecUiState, model: ElecViewModel) {
                 )
                 LiquidTextButton(
                     onClick = model::sendSms,
-                    enabled = !s.busy && s.smsSeconds == 0,
+                    enabled = !s.busy && smsSec == 0,
                     modifier = Modifier.height(56.dp),
                 ) {
                     Text(
-                        if (s.smsSeconds > 0) I18n.tri("${s.smsSeconds}s 后重发", "Resend in ${s.smsSeconds}s", "ส่งอีกครั้งใน ${s.smsSeconds}s") else I18n.tri("发送验证码", "Send code", "ส่งรหัส"),
-                        fontSize = 12.sp,
+                        if (smsSec > 0) I18n.tri("${smsSec}s 后重发", "Resend in ${smsSec}s", "ส่งอีกครั้งใน ${smsSec}s") else I18n.tri("发送验证码", "Send code", "ส่งรหัส"),
+                        fontSize = 12.sp, maxLines = 1, softWrap = false,
                     )
                 }
             }
@@ -1211,12 +1273,10 @@ private fun ElecLogin(s: ElecUiState, model: ElecViewModel) {
 }
 
 /**
- * 电费充值历史弹窗。数据源：本地 [com.fengshao.school.data.elec.ElecStore.payRecords]
+ * 电费充值历史弹窗。数据源：本地 [com.fengshao.school.data.local.ElecStore.payRecords]
  * （AES-GCM 加密存储，密钥在 Android Keystore）。
  *
- * 云缴费没有“查历史列表”接口（仅 queryOrder 单笔查），所以历史由 App 自己留痕：
- * 每次 confirmPaid / autoPollElecPay 确认已付后写入一条。
- * 条目键：no(单号) amt(金额) t(时间) j(流水号) l(房间) s(状态) r(退款)
+ * 历史由 App 在确认已付后自行留痕
  */
 @Composable
 internal fun ElecHistoryDialog(s: ElecUiState, model: ElecViewModel) {
