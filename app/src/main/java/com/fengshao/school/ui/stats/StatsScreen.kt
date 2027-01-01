@@ -217,12 +217,16 @@ fun StatsContent(viewModel: MainViewModel) {
                 val portrait = remember(schedule, state.settings.courseMeta) {
                     StatsCalculator.typePortrait(schedule.courses, state.settings.courseMeta)
                 }
-                // 学费按教务专业名自动匹配收费标准（专业 / 班级 / 学院文本最长关键词匹配）
+                // 学费：用户在「我的-外观-编辑资料」自定义的学年学费优先；未设置时按教务专业名自动匹配
+                // （专业 / 班级 / 学院文本最长关键词匹配）；课程洞察按「每学期 = 学年 ÷ 2」计算
                 val student = schedule.student
                 val tuitionInfo = remember(schedule) {
                     MajorFee.lookup(student.major, student.className, student.department)
                 }
-                val tuition = tuitionInfo?.second ?: state.settings.tuitionFee
+                val yearlyTuition = state.settings.tuitionFee.takeIf { it > 0 }
+                    ?: tuitionInfo?.second
+                    ?: 6000
+                val tuition = yearlyTuition / 2
                 val progress = remember(schedule, state.week, state.settings.termWeeks) {
                     StatsCalculator.semesterProgress(schedule.courses, state.week, state.settings.termWeeks)
                 }
@@ -535,7 +539,7 @@ private fun TuitionCard(
             )
         }
         Text(
-            "总学费 ¥$tuition ÷ ${progress.totalLessons} 节课",
+            "本学期学费 ¥$tuition（学年 ¥${tuition * 2} ÷ 2）÷ ${progress.totalLessons} 节课",
             fontSize = 10.sp,
             color = TEXT_WEAK,
         )
@@ -1427,7 +1431,10 @@ private fun BusyBlockDialog(
                 Row {
                     OutlinedTextField(
                         value = startText,
-                        onValueChange = { startText = it.take(10) },
+                        onValueChange = {
+                            startText = com.fengshao.school.data.local.InputSanitizers.sanitizeTime(it)
+                            error = null
+                        },
                         label = { Text(I18n.t(R.string.i18n_1170)) },
                         singleLine = true,
                         modifier = Modifier.weight(1f),
@@ -1435,7 +1442,10 @@ private fun BusyBlockDialog(
                     Spacer(Modifier.width(10.dp))
                     OutlinedTextField(
                         value = endText,
-                        onValueChange = { endText = it.take(10) },
+                        onValueChange = {
+                            endText = com.fengshao.school.data.local.InputSanitizers.sanitizeTime(it)
+                            error = null
+                        },
                         label = { Text(I18n.t(R.string.i18n_1171)) },
                         singleLine = true,
                         modifier = Modifier.weight(1f),
@@ -1494,7 +1504,10 @@ private fun MetaSheet(
             )
             Spacer(Modifier.height(8.dp))
             LazyColumn {
-                items(distinct.size) { i ->
+                items(distinct.size, key = { i ->
+                    val c = distinct[i]
+                    "${c.name}|${c.dayOfWeek}|${c.startPeriod}|${c.endPeriod}"
+                }) { i ->
                     val c = distinct[i]
                     val init = metaMap[c.name]
                         ?: CourseMeta(

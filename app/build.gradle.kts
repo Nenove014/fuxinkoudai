@@ -9,6 +9,10 @@ val localSecrets = Properties().apply {
 fun localSecret(name: String): String = "\"" +
     (localSecrets.getProperty(name) ?: "").replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
+// 版本号唯一维护点：versionName/versionCode 与 release 输出文件名都引用这里
+val appVersionCode = 20
+val appVersionName = "0.0.3"
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -26,20 +30,10 @@ android {
         minSdk = 26
         targetSdk = 36
         // 从 0.0.1 起，versionCode 独立自增
-        versionCode = 18
-        versionName = "0.0.1"
+        versionCode = appVersionCode
+        versionName = appVersionName
         // 脱敏后的第三方协议常量（本机 local.properties 可覆盖；缺省用代码内混淆常量兜底）
         buildConfigField("String", "CHAOXING_AES_KEY", localSecret("chaoxing.aes.key"))
-
-        ndk {
-            // 单 ABI 能省掉一整份 Python 运行时 + OpenSSL（约 20 MB）。
-            // （不能和 splits.abi 同时配置，AGP 会直接报冲突，所以这里按 task 名动态选。）
-            val isRelease = gradle.startParameter.taskNames.any { it.contains("Release") }
-            abiFilters.addAll(
-                if (isRelease) listOf("arm64-v8a")
-                else listOf("arm64-v8a", "x86_64")
-            )
-        }
     }
 
     packaging {
@@ -92,15 +86,23 @@ android {
 
     buildTypes {
         debug {
+            ndk {
+                // debug 同时保留 x86_64 供模拟器调试
+                abiFilters += listOf("arm64-v8a", "x86_64")
+            }
             if (providers.gradleProperty("phoneDebugSigningProperties").isPresent) {
                 signingConfig = signingConfigs.getByName("phoneDebug")
             }
         }
         release {
+            ndk {
+                // release 只保留 arm64-v8a，减小包体
+                abiFilters += listOf("arm64-v8a")
+            }
             isMinifyEnabled = true
             isShrinkResources = true
-            // 私有签名凭据只从本机文件读取。
-            signingConfig = signingConfigs.getByName("release")
+            // 私有签名凭据只从本机文件读取；没有密钥库时不挂签名配置，产出未签名 Release 包
+            signingConfigs.getByName("release").takeIf { it.storeFile != null }?.let { signingConfig = it }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -122,11 +124,6 @@ android {
         compose = true
         buildConfig = true
     }
-
-    androidResources {
-        // 内置离线翻译模型包本身已压缩，原样打包避免构建时重复压缩耗时
-        noCompress += listOf("zip")
-    }
 }
 
 kotlin {
@@ -135,13 +132,13 @@ kotlin {
     }
 }
 
-// release 包输出文件名固定为 FJPIT-GT.apk（GT 为福信通英文缩写）
+// release 包输出文件名引用 appVersionName，避免版本号两处维护
 androidComponents {
     onVariants { variant ->
         if (variant.name == "release") {
             variant.outputs.forEach { output ->
                 (output as com.android.build.api.variant.impl.VariantOutputImpl)
-                    .outputFileName.set("FJPIT-GT.apk")
+                    .outputFileName.set("fuxinkoudai-v$appVersionName.apk")
             }
         }
     }
@@ -186,9 +183,6 @@ dependencies {
     // 网络与序列化
     implementation(libs.okhttp)
     implementation(libs.kotlinx.serialization.json)
-    // 端侧机器翻译：英文/泰语动态内容（课程名、通知等）本地翻译，不依赖任何密钥
-    implementation("com.google.mlkit:translate:17.0.3")
-
 
     // 支付宝支付：电费充值走 prepayOrder 返回的 mobile.securitypay.pay 快捷支付串，
     implementation(libs.alipay.sdk)

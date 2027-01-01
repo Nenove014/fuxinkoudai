@@ -2,10 +2,10 @@ package com.fengshao.school.ui.xuexitong
 import com.fengshao.school.i18n.I18n
 import com.fengshao.school.R
 
-import com.fengshao.school.data.xuexitong.SubmitState
-import com.fengshao.school.data.xuexitong.TaskItem
-import com.fengshao.school.data.xuexitong.TaskKind
-import com.fengshao.school.data.xuexitong.TaskStatus
+import com.fengshao.school.data.notice.SubmitState
+import com.fengshao.school.data.notice.TaskItem
+import com.fengshao.school.data.notice.TaskKind
+import com.fengshao.school.data.notice.TaskStatus
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId

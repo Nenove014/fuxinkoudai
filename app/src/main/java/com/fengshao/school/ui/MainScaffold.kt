@@ -580,7 +580,6 @@ private fun TabContent(
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),
-                translate = false,
             )
         }
     }

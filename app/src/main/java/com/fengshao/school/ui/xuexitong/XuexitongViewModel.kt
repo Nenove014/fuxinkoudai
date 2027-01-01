@@ -6,21 +6,22 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.fengshao.school.TimetableApp
-import com.fengshao.school.data.xuexitong.NoticeExtract
-import com.fengshao.school.data.xuexitong.ScheduleChange
-import com.fengshao.school.data.xuexitong.TaskItem
-import com.fengshao.school.data.xuexitong.TaskStatus
-import com.fengshao.school.data.xuexitong.XuexitongAccount
+import com.fengshao.school.data.notice.NoticeExtract
+import com.fengshao.school.data.notice.ScheduleChange
+import com.fengshao.school.data.notice.TaskItem
+import com.fengshao.school.data.notice.TaskStatus
+import com.fengshao.school.data.notice.XuexitongAccount
 import com.fengshao.school.data.xuexitong.XuexitongNotice
-import com.fengshao.school.data.xuexitong.XuexitongNoticeScheduler
-import com.fengshao.school.data.xuexitong.XuexitongNotifier
-import com.fengshao.school.data.xuexitong.XuexitongRefresh
+import com.fengshao.school.data.notice.XuexitongNoticeScheduler
+import com.fengshao.school.data.notice.XuexitongNotifier
+import com.fengshao.school.data.notice.XuexitongRefresh
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+@androidx.compose.runtime.Immutable
 data class XuexitongUiState(
     val initialized: Boolean = false,
     val phone: String = "",

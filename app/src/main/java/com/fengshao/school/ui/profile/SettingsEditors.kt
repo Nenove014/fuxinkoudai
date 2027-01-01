@@ -74,7 +74,7 @@ internal fun ProfileEditors(editor: String?, settings: AppSettings, start: Local
         var value by rememberSaveable { mutableStateOf(settings.termWeeks.toString()) }
         var error by remember { mutableStateOf(false) }
         AlertDialog(onDismissRequest = dismiss, title = { Text(I18n.t(R.string.i18n_0443)) }, text = {
-            OutlinedTextField(value, { value = it; error = false }, singleLine = true, label = { Text(I18n.t(R.string.i18n_0444)) }, isError = error,
+            OutlinedTextField(value, { value = it.filter { c -> c.isDigit() }.take(2); error = false }, singleLine = true, label = { Text(I18n.t(R.string.i18n_0444)) }, isError = error,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), supportingText = { if (error) Text(I18n.t(R.string.i18n_0445)) })
         }, confirmButton = { LiquidTextButton(onClick = { val weeks = value.toIntOrNull(); if (weeks != null && weeks in 4..30) { model.setTermWeeks(weeks); dismiss() } else error = true }) { Text(I18n.t(R.string.i18n_0446)) } },
             dismissButton = { LiquidTextButton(onClick = dismiss) { Text(I18n.t(R.string.i18n_0204)) } }, containerColor = CardWhite)
@@ -110,47 +110,30 @@ internal fun ProfileEditors(editor: String?, settings: AppSettings, start: Local
         }, confirmButton = {
             LiquidTextButton(onClick = {
                 val u = url.trim().removeSuffix("/")
-                val host = u.substringAfter("://", "").substringBefore("/")
-                if ((!u.startsWith("https://") && !u.startsWith("http://")) || host.isBlank() || !host.contains('.')) {
-                    urlError = I18n.tri(
-                        "请输入以 https:// 开头的完整教务地址（如 https://jwxt.xxx.edu.cn）",
-                        "Enter a full academic URL starting with https:// (e.g. https://jwxt.xxx.edu.cn)",
-                        "กรุณากรอกที่อยู่ระบบการศึกษาแบบเต็มที่ขึ้นต้นด้วย https:// (เช่น https://jwxt.xxx.edu.cn)",
-                    )
-                } else {
-                    model.setBaseUrl(u); dismiss()
+                val host = u.substringAfter("://", "").substringBefore("/").substringBefore(":").lowercase()
+                val privateHost = com.fengshao.school.data.local.InputSanitizers.isPrivateHost(host)
+                when {
+                    (!u.startsWith("https://") && !u.startsWith("http://")) || host.isBlank() || !host.contains('.') -> {
+                        urlError = I18n.tri(
+                            "请输入以 https:// 开头的完整教务地址（如 https://jwxt.xxx.edu.cn）",
+                            "Enter a full academic URL starting with https:// (e.g. https://jwxt.xxx.edu.cn)",
+                            "กรุณากรอกที่อยู่ระบบการศึกษาแบบเต็มที่ขึ้นต้นด้วย https:// (เช่น https://jwxt.xxx.edu.cn)",
+                        )
+                    }
+                    privateHost -> {
+                        urlError = I18n.tri(
+                            "不支持本机或内网地址，请填写公网可访问的教务地址",
+                            "Local or private network addresses are not supported",
+                            "ไม่รองรับที่อยู่ภายในเครื่องหรือเครือข่ายภายใน",
+                        )
+                    }
+                    else -> {
+                        model.setBaseUrl(u); dismiss()
+                    }
                 }
             }) { Text(I18n.t(R.string.i18n_0446)) }
         },
             dismissButton = { LiquidTextButton(onClick = dismiss) { Text(I18n.t(R.string.i18n_0204)) } }, containerColor = CardWhite)
-    }
-    if (editor == "language") {
-        val context = androidx.compose.ui.platform.LocalContext.current
-        // 当前生效语言：空串 = 跟随系统
-        val currentTag = com.fengshao.school.i18n.AppLocale.currentTag(context)
-        val translating by com.fengshao.school.i18n.DynamicTranslator.translating.collectAsState()
-        AlertDialog(onDismissRequest = dismiss, title = { Text(stringResource(R.string.lang_title)) }, text = {
-            Column {
-                listOf(null to stringResource(R.string.lang_follow_system),
-                    "zh" to "简体中文",
-                    "en" to "English",
-                    "th" to "ไทย").forEach { (tag, label) ->
-                    Row(Modifier.fillMaxWidth().clickable {
-                        com.fengshao.school.i18n.AppLocale.set(context, tag)
-                        dismiss()
-                    }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(selected = (tag ?: "") == currentTag,
-                            onClick = null)
-                        // 语言名各用本语言原名显示，不参与动态翻译（避免「简体中文」被译成泰文）
-                        Text(label, fontSize = 15.sp, color = InkDark, translate = false)
-                        if ((tag ?: "") == currentTag && translating) {
-                            Spacer(Modifier.width(8.dp))
-                            CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp, color = BrandGreen)
-                        }
-                    }
-                }
-            }
-        }, confirmButton = { LiquidTextButton(onClick = dismiss) { Text(I18n.t(R.string.i18n_0257)) } }, containerColor = CardWhite)
     }
 }
 

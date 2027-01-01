@@ -203,16 +203,16 @@ fun ScheduleScreen(viewModel: MainViewModel, xuexitongModel: XuexitongViewModel)
     var askLogout by remember { mutableStateOf(false) }
     // 画布排课模式：复用主课表本身做编辑器（不是再弹一个填表抽屉）
     var arrange by remember { mutableStateOf<ArrangeState?>(null) }
-    // ---- 课程页右侧六栏抽屉：0 课表（默认） / 1 通知中心 / 2 取件身份码 / 3 豆包无水印 / 4 抖音无水印 / 5 归寝打卡 ----
+    // ---- 课程页右侧抽屉：0 课表 / 1 通知中心 / 2 我的德育分 / 3 课程表洞察 / 4 总评成绩 / 5 日常成绩 / 6 我的考勤 / 7 报修 / 8 取件身份码 / 9 抖音无水印 / 10 豆包无水印 ----
     // 进度以「页」为单位：0=课表；向左滑时后续栏从右侧滑入，向右滑回上一栏。
     val drawerProgress = remember { Animatable(0f) }
     val drawerScope = rememberCoroutineScope()
     val drawerWidthPx = remember { floatArrayOf(1f) }
     // 只在真正切换目标时改 activePage，避免动画过程中反复重组整页
     var activePage by remember { mutableIntStateOf(0) }
-    val maxDrawerPage = 5
+    val maxDrawerPage = 10
     // 抽屉各栏按需组合：只有真正滑到过（含拖动露头）的栏才创建，
-    // 避免进入课表页时一次性把 6 个页面全部组合出来造成切页卡顿
+    // 避免进入课表页时一次性把 5 个页面全部组合出来造成切页卡顿
     val visitedPanes = remember { mutableStateListOf(0) }
     fun markPaneVisited(index: Int) {
         for (i in 0..index.coerceIn(0, maxDrawerPage)) {
@@ -310,7 +310,7 @@ fun ScheduleScreen(viewModel: MainViewModel, xuexitongModel: XuexitongViewModel)
     }
     var detailCourse by remember { mutableStateOf<CourseBlock?>(null) }
     // 「改课表」预填：从课表异动卡把新时间/地点带进添加课程表单，用户确认后才落库
-    var pendingChange by remember { mutableStateOf<com.fengshao.school.data.xuexitong.ScheduleChange?>(null) }
+    var pendingChange by remember { mutableStateOf<com.fengshao.school.data.notice.ScheduleChange?>(null) }
 
     LaunchedEffect(Unit) { xuexitongModel.enter() }
     LaunchedEffect(state.openNoticesRequested) {
@@ -319,12 +319,10 @@ fun ScheduleScreen(viewModel: MainViewModel, xuexitongModel: XuexitongViewModel)
             viewModel.consumeOpenNotices()
         }
     }
-    // 归寝打卡小组件点击 → 直接滑到第六栏（归寝打卡）
-    LaunchedEffect(state.openDormRequested) {
-        if (state.openDormRequested) {
-            animateDrawerTo(5)
-            viewModel.consumeOpenDorm()
-        }
+    LaunchedEffect(state.openDrawerPageRequested) {
+        val page = state.openDrawerPageRequested ?: return@LaunchedEffect
+        viewModel.consumeOpenDrawerPage()
+        if (page in 0..maxDrawerPage) animateDrawerTo(page)
     }
     LaunchedEffect(xuexitong.loggedIn, xuexitong.sessionExpired) {
         if (xuexitong.loggedIn && !xuexitong.sessionExpired) showXuexitongLogin = false
@@ -525,7 +523,6 @@ fun ScheduleScreen(viewModel: MainViewModel, xuexitongModel: XuexitongViewModel)
             }
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                val customName = settings.profileName.isNotBlank()
                 Text(
                     settings.profileName.ifBlank { greetingText },
                     fontSize = 19.sp,
@@ -534,8 +531,6 @@ fun ScheduleScreen(viewModel: MainViewModel, xuexitongModel: XuexitongViewModel)
                     color = InkDark,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    // 用户自定义的名称/文案原样显示，不交给机器翻译
-                    translate = !customName,
                 )
                 Text(
                     com.fengshao.school.data.SpecialDates.captionFor(
@@ -550,7 +545,6 @@ fun ScheduleScreen(viewModel: MainViewModel, xuexitongModel: XuexitongViewModel)
                     color = InkGray,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    translate = settings.profileMottoMode != "custom",
                 )
             }
             // 右上角菜单按钮（「=」图标，替代原「+」）：点开从右侧拉出图标+文字抽屉
@@ -571,7 +565,7 @@ fun ScheduleScreen(viewModel: MainViewModel, xuexitongModel: XuexitongViewModel)
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            items(settings.termWeeks.coerceAtLeast(1)) { idx ->
+            items(settings.termWeeks.coerceAtLeast(1), key = { it }) { idx ->
                 val w = idx + 1
                 val ws = TermCalculator.weekStart(termStart, w)
                 val we = ws.plusDays(6)
@@ -766,11 +760,84 @@ fun ScheduleScreen(viewModel: MainViewModel, xuexitongModel: XuexitongViewModel)
             )
         }
 
-        // ---- 第三栏：取件身份码（从「我的」页迁入；从右侧滑入）----
+        // ---- 第三栏：我的德育分（智慧教务 /student/moralEdu + /student/moralEdu/recordList）----
         if (2 in visitedPanes) Box(
             Modifier
                 .fillMaxSize()
                 .graphicsLayer { translationX = (2f - drawerProgress.value) * pageWidthPx }
+        ) {
+            com.fengshao.school.ui.jw.JwMoralEduPage(
+                headerModifier = drawerDragModifier,
+                onMenuClick = { menuOpen = true },
+            )
+        }
+
+        // ---- 第四栏：课程表洞察（课程异动 + 课表统计；从抽拉卡片进入）----
+        if (3 in visitedPanes) Box(
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer { translationX = (3f - drawerProgress.value) * pageWidthPx }
+        ) {
+            com.fengshao.school.ui.discover.DiscoverScreen(
+                viewModel,
+                headerModifier = drawerDragModifier,
+                onMenuClick = { menuOpen = true },
+            )
+        }
+
+        // ---- 第五栏：总评成绩查询（智慧教务 /student/myTotalScore + totalScoreStat）----
+        if (4 in visitedPanes) Box(
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer { translationX = (4f - drawerProgress.value) * pageWidthPx }
+        ) {
+            com.fengshao.school.ui.jw.JwTotalScorePage(
+                headerModifier = drawerDragModifier,
+                onMenuClick = { menuOpen = true },
+            )
+        }
+
+        // ---- 第六栏：日常成绩查询（智慧教务 /student/score）----
+        if (5 in visitedPanes) Box(
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer { translationX = (5f - drawerProgress.value) * pageWidthPx }
+        ) {
+            com.fengshao.school.ui.jw.JwDailyScorePage(
+                headerModifier = drawerDragModifier,
+                onMenuClick = { menuOpen = true },
+            )
+        }
+
+        // ---- 第七栏：我的考勤（智慧教务 /student_server/student_attendance）----
+        if (6 in visitedPanes) Box(
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer { translationX = (6f - drawerProgress.value) * pageWidthPx }
+        ) {
+            com.fengshao.school.ui.jw.JwAttendancePage(
+                headerModifier = drawerDragModifier,
+                onMenuClick = { menuOpen = true },
+            )
+        }
+
+        // ---- 第八栏：报修（智慧教务 /repair/list + /repair/statistics）----
+        if (7 in visitedPanes) Box(
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer { translationX = (7f - drawerProgress.value) * pageWidthPx }
+        ) {
+            com.fengshao.school.ui.jw.JwRepairPage(
+                headerModifier = drawerDragModifier,
+                onMenuClick = { menuOpen = true },
+            )
+        }
+
+        // ---- 第九栏：取件身份码（从「我的」页迁入；从右侧滑入）----
+        if (8 in visitedPanes) Box(
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer { translationX = (8f - drawerProgress.value) * pageWidthPx }
         ) {
             PickupIdentityPage(
                 headerModifier = drawerDragModifier,
@@ -778,23 +845,11 @@ fun ScheduleScreen(viewModel: MainViewModel, xuexitongModel: XuexitongViewModel)
             )
         }
 
-        // ---- 第四栏：豆包无水印（粘贴豆包分享链接 → 解析无水印原图；从右侧滑入）----
-        if (3 in visitedPanes) Box(
+        // ---- 第十栏：抖音无水印（解析分享链接 → 预览并保存视频 / 图片 / 实况；从右侧滑入）----
+        if (9 in visitedPanes) Box(
             Modifier
                 .fillMaxSize()
-                .graphicsLayer { translationX = (3f - drawerProgress.value) * pageWidthPx }
-        ) {
-            com.fengshao.school.ui.doubao.DoubaoNoWmPage(
-                headerModifier = drawerDragModifier,
-                onMenuClick = { menuOpen = true },
-            )
-        }
-
-        // ---- 第五栏：抖音无水印（解析分享链接 → 预览并保存视频 / 图片 / 实况；从右侧滑入）----
-        if (4 in visitedPanes) Box(
-            Modifier
-                .fillMaxSize()
-                .graphicsLayer { translationX = (4f - drawerProgress.value) * pageWidthPx }
+                .graphicsLayer { translationX = (9f - drawerProgress.value) * pageWidthPx }
         ) {
             com.fengshao.school.ui.douyin.DouyinNoWmPage(
                 headerModifier = drawerDragModifier,
@@ -802,18 +857,15 @@ fun ScheduleScreen(viewModel: MainViewModel, xuexitongModel: XuexitongViewModel)
             )
         }
 
-        // ---- 第六栏：归寝打卡（按数字福信晚归寝打卡流程实现；从右侧滑入）----
-        // 仅当前页或正在滑出时组合，避免进主页就初始化归寝页/弹权限/扫描 BLE
-        val dormPaneVisible = 5 in visitedPanes && (activePage == 5 || drawerProgress.value > 4f)
-        if (dormPaneVisible) Box(
+        // ---- 第十一栏：豆包无水印（粘贴豆包分享链接 → 解析无水印原图；从右侧滑入）----
+        if (10 in visitedPanes) Box(
             Modifier
                 .fillMaxSize()
-                .graphicsLayer { translationX = (5f - drawerProgress.value) * pageWidthPx }
+                .graphicsLayer { translationX = (10f - drawerProgress.value) * pageWidthPx }
         ) {
-            com.fengshao.school.ui.dorm.DormCheckInPage(
+            com.fengshao.school.ui.doubao.DoubaoNoWmPage(
                 headerModifier = drawerDragModifier,
                 onMenuClick = { menuOpen = true },
-                active = scheduleActive && activePage == 5,
             )
         }
 
@@ -1523,7 +1575,7 @@ private data class Current(val temperature_2m: Double = 0.0, val weather_code: I
 private data class Minutely(@Suppress("PropertyName") val precipitation: List<Double> = emptyList())
 
 private object WeatherHttp {
-    val client = OkHttpClient.Builder()
+    val client = com.fengshao.school.data.net.NetworkCore.client.newBuilder()
         .callTimeout(4, TimeUnit.SECONDS)
         .build()
 }
@@ -1578,7 +1630,7 @@ private suspend fun fetchCampusWeather(): WeatherNow? = withContext(Dispatchers.
  * - 从「+ 添加课程」进来时，自动找当天最近的一个空位作为起点。
  */
 private fun buildArrangeState(
-    change: com.fengshao.school.data.xuexitong.ScheduleChange?,
+    change: com.fengshao.school.data.notice.ScheduleChange?,
     courses: List<CourseBlock>,
     termWeeks: Int,
     termStart: LocalDate,

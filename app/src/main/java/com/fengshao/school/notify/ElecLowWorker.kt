@@ -9,7 +9,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.fengshao.school.data.elec.CloudPayApi
-import com.fengshao.school.data.elec.ElecStore
+import com.fengshao.school.data.local.ElecStore
 import com.fengshao.school.widget.ElecWidgetStore
 import java.time.Duration
 
@@ -51,7 +51,7 @@ class ElecLowCheckWorker(
             // 后台巡检也记一条读数，让「近 7 天柱状图 / 可用天数」在用户不打开 App 时也能积累数据
             val recorded = runCatching {
                 rs.quantity.toDoubleOrNull()?.let { q ->
-                    com.fengshao.school.data.elec.ElecUsageStore(app)
+                    com.fengshao.school.data.local.ElecUsageStore(app)
                         .record("${store.phone()}|$room", q)
                     true
                 } ?: false
@@ -72,7 +72,7 @@ class ElecLowCheckWorker(
 /** 电费低电量后台巡检调度（WorkManager 周期任务） */
 object ElecLowScheduler {
     const val WORK_NAME = "elec_low_check"
-    const val PERIOD_HOURS = 6L
+    const val PERIOD_HOURS = 3L
 
     fun ensure(context: Context) {
         val request = PeriodicWorkRequestBuilder<ElecLowCheckWorker>(Duration.ofHours(PERIOD_HOURS))

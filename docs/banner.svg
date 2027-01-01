@@ -24,9 +24,9 @@
     <path d="M37 44h30M37 58h30M37 72h18" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round"/>
   </g>
 
-  <text x="222" y="168" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC',system-ui,sans-serif" font-size="76" font-weight="800" fill="#17201A" letter-spacing="2">福信通</text>
+  <text x="222" y="168" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC',system-ui,sans-serif" font-size="76" font-weight="800" fill="#17201A" letter-spacing="2">福信口袋</text>
   <text x="224" y="218" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC',system-ui,sans-serif" font-size="28" fill="#4B5C50">福建信息职业技术学院 · 校园生活聚合应用</text>
-  <text x="224" y="266" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC',system-ui,sans-serif" font-size="24" fill="#6C7F72">课程表 · 电费 · 洗衣机 · 学习通 · 归寝打卡 · 效率工具</text>
+  <text x="224" y="266" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC',system-ui,sans-serif" font-size="24" fill="#6C7F72">课程表 · 电费 · 洗衣机 · 学习通 · 校园服务 · 效率工具</text>
 
   <g transform="translate(222 306)" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC',system-ui,sans-serif" font-size="20" font-weight="600">
     <rect x="0" y="0" width="98" height="44" rx="22" fill="#FFFFFF" opacity="0.88"/>

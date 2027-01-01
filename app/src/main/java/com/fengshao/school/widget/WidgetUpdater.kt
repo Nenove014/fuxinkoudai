@@ -15,8 +15,16 @@ import kotlinx.coroutines.launch
 object WidgetUpdater {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    /** 每个 widgetId 上次渲染的数据签名：签名未变时跳过 updateAppWidget，减少分钟级 tick 的无用重绘 */
+    private val lastRenderSig = java.util.concurrent.ConcurrentHashMap<Int, Int>()
+    /** onResume 等入口的短时防抖，避免短时间重复全量刷新 */
+    private val lastRequestAt = java.util.concurrent.atomic.AtomicLong(0L)
 
     fun requestUpdateAll(context: Context) {
+        val now = System.currentTimeMillis()
+        val prev = lastRequestAt.get()
+        if (now - prev < 1500L) return
+        if (!lastRequestAt.compareAndSet(prev, now)) return
         val app = context.applicationContext
         scope.launch { runCatching { updateAll(app) } }
     }
@@ -63,7 +71,10 @@ object WidgetUpdater {
                     opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT),
                     context.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE,
                     defaultMedium)
+                val sig = listOf(snap, weather, size.medium, size.width, size.height, cls.name).hashCode()
+                if (lastRenderSig[id] == sig) continue
                 mgr.updateAppWidget(id, WidgetRenderer.render(context, size.medium, snap, weather, size.width, size.height))
+                lastRenderSig[id] = sig
             }
         }
     }

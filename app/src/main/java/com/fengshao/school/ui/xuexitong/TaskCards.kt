@@ -45,12 +45,12 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.fengshao.school.data.model.CourseBlock
-import com.fengshao.school.data.xuexitong.ChangeKind
+import com.fengshao.school.data.notice.ChangeKind
 import com.fengshao.school.data.xuexitong.NoticeFormat
-import com.fengshao.school.data.xuexitong.ScheduleChange
-import com.fengshao.school.data.xuexitong.TaskItem
-import com.fengshao.school.data.xuexitong.TaskKind
-import com.fengshao.school.data.xuexitong.TaskStatus
+import com.fengshao.school.data.notice.ScheduleChange
+import com.fengshao.school.data.notice.TaskItem
+import com.fengshao.school.data.notice.TaskKind
+import com.fengshao.school.data.notice.TaskStatus
 import com.fengshao.school.data.xuexitong.XuexitongNotice
 import com.fengshao.school.ui.glass.liquidPress
 import com.fengshao.school.ui.theme.IsDark
