@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">福信通</string>
+    <string name="app_name">福信口袋</string>
     <string name="widget_2x2_label">下一节课</string>
     <string name="widget_2x2_description">一眼看到下一节课、倒计时和教室</string>
     <string name="widget_4x2_label">今日概览</string>
@@ -305,7 +305,7 @@
     <string name="i18n_0294">跳过进入</string>
     <string name="i18n_0295">重新输入密码</string>
     <string name="i18n_0296">重试</string>
-    <string name="i18n_0297">福信通</string>
+    <string name="i18n_0297">福信口袋</string>
     <string name="i18n_0298">添加其他教务账号（当前账号会保留）</string>
     <string name="i18n_0299">登录教务系统，自动同步你的课表</string>
     <string name="i18n_0300">课表数据直连学校教务系统获取</string>
@@ -314,7 +314,7 @@
     <string name="i18n_0303">智慧教务登录密码</string>
     <string name="i18n_0304">显示/隐藏密码</string>
     <string name="i18n_0305">记住密码并自动更新课表</string>
-    <string name="i18n_0306">登录服务器：福信智慧教务（jw-api.fjpit.com）</string>
+    <string name="i18n_0306">登录服务器：学校教务系统（地址可在设置中查看）</string>
     <string name="i18n_0307">请确认密码无误再点登录：连续 5 次错误会锁定教务账号</string>
     <string name="i18n_0308">淘宝取件码</string>
     <string name="i18n_0309">打开淘宝的身份码页 · 驿站亮码取件</string>
@@ -345,7 +345,7 @@
     <string name="i18n_0334">保留当前账号，登录另一个完美校园账号</string>
     <string name="i18n_0335">退出电费账户</string>
     <string name="i18n_0336">重新登录</string>
-    <string name="i18n_0337">福信通图标</string>
+    <string name="i18n_0337">福信口袋图标</string>
     <string name="i18n_0338">开源许可</string>
     <string name="i18n_0339">课表数据直连学校教务系统，洗衣、电费对接校园服务；所有账号凭据仅保存在本机。</string>
     <string name="i18n_0340">正在读取开源许可…</string>
@@ -396,7 +396,6 @@
     <string name="i18n_0385">校园服务</string>
     <string name="i18n_0386">智慧教务 · 电费 · 洗衣机 · 学习通</string>
     <string name="i18n_0387">取件身份码</string>
-    <string name="dorm_account_title">数字福信</string>
     <string name="i18n_0388">驿站亮码取件 · 跳淘宝 App</string>
     <string name="i18n_0389">没有可用的打开方式</string>
     <string name="i18n_0390">驿站亮码取件 · 跳拼多多 App</string>
@@ -428,10 +427,10 @@
     <string name="i18n_0416">自动更新课程表</string>
     <string name="i18n_0417">同步账号</string>
     <string name="i18n_0418">数据来源</string>
-    <string name="i18n_0419">福信智慧教务（jw-api.fjpit.com）</string>
+    <string name="i18n_0419">学校教务系统</string>
     <string name="i18n_0420">教务系统地址</string>
     <string name="i18n_0421">同步使用本人学号密码登录智慧教务，自动更新频率由现有后台任务管理。</string>
-    <string name="i18n_0422">本校适配固定连接 jw-api.fjpit.com；地址输入框仅保留原有保存行为，修改不会切换学校适配。</string>
+    <string name="i18n_0422">本校适配使用固定教务地址；地址输入框仅保留原有保存行为，修改不会切换学校适配。</string>
     <string name="i18n_0423">连续 5 次密码错误会锁定教务账号，请确认密码无误后再登录。</string>
     <string name="i18n_0424">分别管理教务系统（课程表）、电费（完美校园）、校园洗衣机（悠生活）与学习通通知账户，各服务都支持保存多个账号并随时切换</string>
     <string name="i18n_0425">外观</string>
@@ -1318,8 +1317,8 @@
     <string name="i18n_1307">去授权</string>
     <string name="i18n_1308">点了没反应？去系统设置手动开启</string>
     <string name="i18n_1309">欢迎</string>
-    <string name="i18n_1310">欢迎使用福信通</string>
-    <string name="i18n_1311">校园大小事，福信通搞定</string>
+    <string name="i18n_1310">欢迎使用福信口袋</string>
+    <string name="i18n_1311">校园大小事，福信口袋搞定</string>
     <string name="i18n_1312">教务</string>
     <string name="i18n_1313">连接教务账户</string>
     <string name="i18n_1314">使用学校教务系统的学号和密码，自动同步课程。</string>
@@ -1330,7 +1329,7 @@
     <string name="i18n_1319">按你的习惯看课表</string>
     <string name="i18n_1320">调整常用设置，之后也能在“我的”里修改。</string>
     <string name="i18n_1321">权限</string>
-    <string name="i18n_1322">开启这几项，福信通更懂你</string>
+    <string name="i18n_1322">开启这几项，福信口袋更懂你</string>
     <string name="i18n_1323">每一项都为了让你的校园生活更省心，随时可在系统设置中关闭。</string>
     <string name="i18n_1324">完成</string>
     <string name="i18n_1325">设置好了</string>
@@ -1362,7 +1361,7 @@
     <string name="i18n_1351">可跳过，之后也能添加</string>
     <string name="i18n_1352">之后可在“我的”中修改设置</string>
     <string name="i18n_1353">可选</string>
-    <string name="i18n_1354">福信通 App 图标</string>
+    <string name="i18n_1354">福信口袋 App 图标</string>
     <string name="i18n_1355">教务同步与课表</string>
     <string name="i18n_1356">查看设备与价目、下单支付</string>
     <string name="i18n_1357">正在登录并同步课程</string>
@@ -1578,7 +1577,7 @@
     <string name="personal_birthday">生日</string>
     <string name="personal_not_set">未设置</string>
     <string name="school_edit_title">学校名称</string>
-    <string name="school_default">福建信息职业技术学院</string>
+    <string name="school_default">我的学校</string>
     <string name="theme_motto_weather">默认（显示天气）</string>
     <string name="theme_motto_custom">自定义文案</string>
     <string name="theme_motto_graduation">毕业倒计时</string>
@@ -1589,15 +1588,19 @@
     <string name="widget_graduation_desc">距离毕业还有多少天</string>
     <string name="widget_birthday_label">生日倒计时</string>
     <string name="widget_birthday_desc">距离生日还有多少天</string>
-    <string name="widget_today_courses_label">今日课程</string>
-    <string name="widget_today_courses_desc">今天全部课程的时间与教室</string>
     <string name="widget_pickup_label">拼多多取件码</string>
     <string name="widget_pickup_desc">点一下直达拼多多取件身份码</string>
-    <string name="widget_dorm_label">归寝打卡</string>
-    <string name="widget_dorm_desc">点一下直达归寝打卡界面（内测中）</string>
-    <string name="widget_today_elec_label">今日电费</string>
-    <string name="widget_today_elec_desc">今天已经用了多少度电</string>
     <string name="widget_remaining_elec_label">剩余电费</string>
+    <string name="widget_moral_label">我的德育分</string>
+    <string name="widget_moral_desc">桌面查看德育分与排名，点一下直达德育分页</string>
+    <string name="widget_douyin_label">抖音无水印</string>
+    <string name="widget_douyin_desc">点一下打开抖音无水印解析</string>
+    <string name="widget_doubao_label">豆包无水印</string>
+    <string name="widget_doubao_desc">点一下打开豆包无水印解析</string>
+    <string name="widget_insight_label">课程表洞察</string>
+    <string name="widget_insight_desc">每节课成本、学期进度与早八统计</string>
+    <string name="widget_washer_label">洗衣机</string>
+    <string name="widget_washer_desc">显示洗衣机编号与当前订单，点一下直达洗衣机页</string>
     <string name="theme_profile_title">首页个人信息</string>
     <string name="theme_profile_subtitle">头像、名称与名称下方文案</string>
     <string name="theme_appearance_title">界面外观</string>

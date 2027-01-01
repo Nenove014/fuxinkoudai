@@ -11,15 +11,21 @@ import android.widget.RemoteViews
 import com.fengshao.school.MainActivity
 import com.fengshao.school.R
 import com.fengshao.school.data.SpecialDates
-import com.fengshao.school.data.elec.ElecStore
-import com.fengshao.school.data.elec.ElecUsageStore
+import com.fengshao.school.data.TermCalculator
+import com.fengshao.school.data.TermSpec
+import com.fengshao.school.data.local.JwWidgetCache
 import com.fengshao.school.data.local.AppSettings
+import com.fengshao.school.data.local.ScheduleCache
 import com.fengshao.school.data.local.SettingsStore
+import com.fengshao.school.data.local.WasherStore
+import com.fengshao.school.i18n.I18n
+import com.fengshao.school.ui.stats.StatsCalculator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import org.json.JSONArray
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.math.max
@@ -52,38 +58,46 @@ abstract class SimpleWidgetProvider : AppWidgetProvider() {
     }
 }
 
-/** 毕业倒计时（2×2） */
+/** 毕业倒计时（2×1） */
 class GraduationWidgetProvider : SimpleWidgetProvider()
 
-/** 生日倒计时（2×2） */
+/** 生日倒计时（2×1） */
 class BirthdayWidgetProvider : SimpleWidgetProvider()
-
-/** 今日课程（4×2） */
-class TodayCoursesWidgetProvider : SimpleWidgetProvider()
 
 /** 拼多多取件码快捷入口（2×1） */
 class PickupWidgetProvider : SimpleWidgetProvider()
 
-/** 归寝打卡快捷入口（2×1）：点一下直达福信通归寝打卡界面 */
-class DormWidgetProvider : SimpleWidgetProvider()
+/** 我的德育分（2×1） */
+class MoralWidgetProvider : SimpleWidgetProvider()
 
-/** 今日电费（2×2） */
-class TodayElecWidgetProvider : SimpleWidgetProvider()
+/** 抖音无水印快捷入口（2×1） */
+class DouyinWidgetProvider : SimpleWidgetProvider()
+
+/** 豆包无水印快捷入口（2×1） */
+class DoubaoWidgetProvider : SimpleWidgetProvider()
+
+/** 课程表洞察（2×2） */
+class InsightWidgetProvider : SimpleWidgetProvider()
+
+/** 洗衣机（2×1）：编号 + 当前无订单/订单类型 + 立即支付/结束倒计时 */
+class WasherWidgetProvider : SimpleWidgetProvider()
 
 /**
- * 新增小组件的统一渲染入口：
- * 倒计时读 SettingsStore（学校/毕业日/生日），今日课程复用 [WidgetData]，
- * 今日电费读 [ElecUsageStore] 的本地读数差分（不联网），拼多多取件码是纯点击入口。
+ * 小组件统一渲染入口：
+ * 倒计时读 SettingsStore（学校/毕业日/生日），拼多多取件码是纯点击入口，
+ * 德育分读 [JwWidgetCache]，洞察读课表缓存与统计计算，洗衣机读 [WasherStore]。
  */
 object ExtraWidgets {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private const val FLAGS = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
     private const val RC_PROFILE = 0x7101
-    private const val RC_ELEC = 0x7102
-    private const val RC_COURSES = 0x7103
     private const val RC_PICKUP = 0x7104
-    private const val RC_DORM = 0x7105
+    private const val RC_MORAL = 0x7105
+    private const val RC_DOUYIN = 0x7106
+    private const val RC_DOUBAO = 0x7107
+    private const val RC_INSIGHT = 0x7108
+    private const val RC_WASHER = 0x7109
 
     fun requestRefresh(context: Context) {
         val app = context.applicationContext
@@ -107,10 +121,12 @@ object ExtraWidgets {
         val settings = runCatching { SettingsStore(context).first() }.getOrNull() ?: AppSettings()
         val today = LocalDate.now()
         runCatching { renderCountdown(context, mgr, settings, today) }
-        runCatching { renderTodayCourses(context, mgr) }
         runCatching { renderPickup(context, mgr) }
-        runCatching { renderDorm(context, mgr) }
-        runCatching { renderTodayElec(context, mgr) }
+        runCatching { renderMoral(context, mgr) }
+        runCatching { renderDouyin(context, mgr) }
+        runCatching { renderDoubao(context, mgr) }
+        runCatching { renderInsight(context, mgr, settings) }
+        runCatching { renderWasher(context, mgr) }
     }
 
     private fun idsOf(context: Context, mgr: AppWidgetManager, cls: Class<*>): IntArray =
@@ -121,11 +137,13 @@ object ExtraWidgets {
         requestCode: Int,
         goto: String? = null,
         pickup: String? = null,
+        drawer: Int? = null,
     ): PendingIntent {
         val intent = Intent(context, MainActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             if (goto != null) putExtra("goto", goto)
             if (pickup != null) putExtra(WidgetClicks.EXTRA_OPEN_PICKUP, pickup)
+            if (drawer != null) putExtra(WidgetClicks.EXTRA_OPEN_DRAWER, drawer)
         }
         return PendingIntent.getActivity(context, requestCode, intent, FLAGS)
     }
@@ -202,45 +220,6 @@ object ExtraWidgets {
         }
     }
 
-    // ---------------- 今日课程 ----------------
-
-    private suspend fun renderTodayCourses(context: Context, mgr: AppWidgetManager) {
-        val ids = idsOf(context, mgr, TodayCoursesWidgetProvider::class.java)
-        if (ids.isEmpty()) return
-        val snap = runCatching { WidgetData.load(context) }.getOrNull()
-        val today = snap?.today.orEmpty()
-        val now = LocalDate.now()
-        val views = RemoteViews(context.packageName, R.layout.widget_today_courses)
-        val dow = now.dayOfWeek.value - 1
-        val weekZh = "一二三四五六日".getOrElse(dow) { '一' }
-        val weekEn = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun").getOrElse(dow) { "Mon" }
-        val weekTh = listOf("จ.", "อ.", "พ.", "พฤ.", "ศ.", "ส.", "อา.").getOrElse(dow) { "จ." }
-        val tri = com.fengshao.school.i18n.I18n
-        views.setTextViewText(
-            R.id.today_courses_title,
-            tri.tri(
-                "今日课程 · ${now.monthValue}月${now.dayOfMonth}日 周$weekZh",
-                "Today's courses · ${now.monthValue}/${now.dayOfMonth} $weekEn",
-                "คาบเรียนวันนี้ · ${now.dayOfMonth}/${now.monthValue} $weekTh",
-            ),
-        )
-        views.setTextViewText(
-            R.id.today_courses_count,
-            if (today.isEmpty()) "" else tri.tri("共 ${today.size} 节", "${today.size} classes", "ทั้งหมด ${today.size} คาบ"),
-        )
-        val text = when {
-            today.isNotEmpty() -> today.take(5).joinToString("\n") { c ->
-                val room = if (c.place.isNotBlank()) " · ${c.place}" else ""
-                "${c.start}  ${c.nameShort}$room"
-            }
-            snap == null -> tri.tri("打开 App 同步课表后显示今日课程", "Open the app and sync to see today's courses", "เปิดแอปและซิงก์ตารางเรียนเพื่อดูคาบเรียนวันนี้")
-            else -> tri.tri("今天没有课程，好好休息一下吧", "No classes today, enjoy your break", "วันนี้ไม่มีเรียน พักผ่อนให้เต็มที่")
-        }
-        views.setTextViewText(R.id.today_courses_list, text)
-        views.setOnClickPendingIntent(R.id.today_courses_card, openApp(context, RC_COURSES, goto = "course"))
-        ids.forEach { runCatching { mgr.updateAppWidget(it, views) } }
-    }
-
     // ---------------- 拼多多取件码 ----------------
 
     private fun renderPickup(context: Context, mgr: AppWidgetManager) {
@@ -251,55 +230,249 @@ object ExtraWidgets {
         ids.forEach { runCatching { mgr.updateAppWidget(it, views) } }
     }
 
-    // ---------------- 归寝打卡 ----------------
+    // ---------------- 我的德育分 ----------------
 
-    private fun renderDorm(context: Context, mgr: AppWidgetManager) {
-        val ids = idsOf(context, mgr, DormWidgetProvider::class.java)
+    private fun renderMoral(context: Context, mgr: AppWidgetManager) {
+        val ids = idsOf(context, mgr, MoralWidgetProvider::class.java)
         if (ids.isEmpty()) return
-        val views = RemoteViews(context.packageName, R.layout.widget_dorm_small)
-        val tri = com.fengshao.school.i18n.I18n
-        views.setTextViewText(R.id.dorm_title, tri.tri("归寝打卡", "Dorm Check-in", "เช็คอินหอพัก"))
-        views.setTextViewText(
-            R.id.dorm_hint,
-            tri.tri("内测中 · 点击进入", "Beta · Tap to open", "กำลังทดสอบ · แตะเพื่อเปิด"),
-        )
-        views.setOnClickPendingIntent(R.id.dorm_widget_card, openApp(context, RC_DORM, goto = "dorm"))
+        val views = RemoteViews(context.packageName, R.layout.widget_moral_small)
+        val snap = JwWidgetCache.readMoral(context)
+        views.setTextViewText(R.id.moral_title, I18n.tri("我的德育分", "Moral Score", "คะแนนคุณธรรม"))
+        if (snap.hasData) {
+            views.setTextViewText(R.id.moral_score, snap.score.ifBlank { "--" })
+            val parts = mutableListOf<String>()
+            if (snap.rank > 0) parts += I18n.tri("排名 ${snap.rank}", "Rank ${snap.rank}", "อันดับ ${snap.rank}")
+            if (snap.semesterLabel.isNotBlank()) parts += snap.semesterLabel
+            views.setTextViewText(
+                R.id.moral_hint,
+                parts.joinToString(" · ").ifBlank { I18n.tri("点击查看详情", "Tap to view", "แตะเพื่อดูรายละเอียด") },
+            )
+        } else {
+            views.setTextViewText(R.id.moral_score, "--")
+            views.setTextViewText(R.id.moral_hint, I18n.tri("点击查看德育分", "Tap to view score", "แตะเพื่อดูคะแนน"))
+        }
+        views.setOnClickPendingIntent(R.id.moral_card, openApp(context, RC_MORAL, goto = "course", drawer = 2))
         ids.forEach { runCatching { mgr.updateAppWidget(it, views) } }
     }
 
-    // ---------------- 今日电费 ----------------
+    // ---------------- 抖音 / 豆包无水印快捷入口 ----------------
 
-    private fun renderTodayElec(context: Context, mgr: AppWidgetManager) {
-        val ids = idsOf(context, mgr, TodayElecWidgetProvider::class.java)
-        if (ids.isEmpty()) return
-        val views = RemoteViews(context.packageName, R.layout.widget_today_elec_small)
-        val elecStore = runCatching { ElecStore(context) }.getOrNull()
-        val phone = elecStore?.phone().orEmpty()
-        val roomVerify = elecStore?.roomVerify().orEmpty()
-        val roomDesc = elecStore?.roomDesc().orEmpty().ifBlank { roomVerify }
-        val scopeKey = "$phone|$roomVerify"
-        val usageStore = ElecUsageStore(context)
-        val now = System.currentTimeMillis()
-        val stats = runCatching { usageStore.stats(scopeKey, now) }.getOrNull()
-        val used = stats?.days?.lastOrNull { it.date == LocalDate.now() }?.used
-        val monthUsed = stats?.monthUsed
-        com.fengshao.school.data.log.AppLog.event(
-            "WidgetElec", "render_today",
-            "todayUsed" to used, "monthUsed" to monthUsed,
-            "readings" to (stats?.latestAt?.takeIf { it > 0L }?.let { usageStore.readings(scopeKey).size } ?: 0),
+    private fun renderDouyin(context: Context, mgr: AppWidgetManager) {
+        renderShortcut(
+            context, mgr, DouyinWidgetProvider::class.java,
+            iconRes = R.drawable.douyin_icon,
+            title = I18n.tri("抖音无水印", "Douyin No-Watermark", "Douyin ไร้ลายน้ำ"),
+            requestCode = RC_DOUYIN,
+            drawer = 9,
         )
-        val tri = com.fengshao.school.i18n.I18n
-        views.setTextViewText(R.id.today_elec_label, tri.tri("今日用电", "Today's Usage", "ไฟที่ใช้วันนี้"))
-        views.setTextViewText(R.id.today_elec_room, roomDesc)
-        views.setTextViewText(R.id.today_elec_qty, used?.let { "%.1f".format(it) } ?: "--")
-        views.setTextViewText(R.id.today_elec_unit, tri.tri("度", "kWh", "หน่วย"))
-        val hint = when {
-            monthUsed != null -> tri.tri("本月已用 %.1f 度".format(monthUsed), "%.1f kWh this month".format(monthUsed), "เดือนนี้ใช้ %.1f หน่วย".format(monthUsed))
-            used != null -> tri.tri("点击进电费页刷新", "Tap to refresh", "แตะเพื่อรีเฟรช")
-            else -> tri.tri("点击进电费页获取电量", "Tap to view usage", "แตะเพื่อดูค่าไฟ")
-        }
-        views.setTextViewText(R.id.today_elec_hint, hint)
-        views.setOnClickPendingIntent(R.id.today_elec_card, openApp(context, RC_ELEC, goto = "elec"))
+    }
+
+    private fun renderDoubao(context: Context, mgr: AppWidgetManager) {
+        renderShortcut(
+            context, mgr, DoubaoWidgetProvider::class.java,
+            iconRes = R.drawable.doubao_icon,
+            title = I18n.tri("豆包无水印", "Doubao No-Watermark", "โต้วเปาไร้ลายน้ำ"),
+            requestCode = RC_DOUBAO,
+            drawer = 10,
+        )
+    }
+
+    private fun renderShortcut(
+        context: Context,
+        mgr: AppWidgetManager,
+        cls: Class<*>,
+        iconRes: Int,
+        title: String,
+        requestCode: Int,
+        drawer: Int,
+    ) {
+        val ids = idsOf(context, mgr, cls)
+        if (ids.isEmpty()) return
+        val views = RemoteViews(context.packageName, R.layout.widget_shortcut_small)
+        views.setImageViewResource(R.id.shortcut_icon, iconRes)
+        views.setTextViewText(R.id.shortcut_title, title)
+        views.setTextViewText(R.id.shortcut_hint, I18n.tri("点击解析分享链接", "Tap to parse link", "แตะเพื่อแยกวิเคราะห์ลิงก์"))
+        views.setOnClickPendingIntent(
+            R.id.shortcut_card,
+            openApp(context, requestCode, goto = "course", drawer = drawer),
+        )
         ids.forEach { runCatching { mgr.updateAppWidget(it, views) } }
+    }
+
+    // ---------------- 课程表洞察（2×2）：时段分布 + 学期进度 + 课程坐牢指数 ----------------
+
+    private fun renderInsight(context: Context, mgr: AppWidgetManager, s: AppSettings) {
+        val ids = idsOf(context, mgr, InsightWidgetProvider::class.java)
+        if (ids.isEmpty()) return
+        val views = RemoteViews(context.packageName, R.layout.widget_insight_2x2)
+        val schedule = runCatching { ScheduleCache(context).load() }.getOrNull()
+        if (schedule == null || schedule.isEmpty()) {
+            views.setTextViewText(R.id.insight_title, "课程表洞察")
+            views.setImageViewBitmap(R.id.insight_ring, insightRingBitmap(0, 0, 0))
+            views.setTextViewText(R.id.insight_ring_total, "--")
+            views.setTextViewText(R.id.insight_ring_unit, "节/周")
+            views.setTextViewText(R.id.insight_progress_title, "学期进度 --%")
+            views.setProgressBar(R.id.insight_progress_bar, 100, 0, false)
+            views.setTextViewText(R.id.insight_progress_sub, "打开 App 同步课表后显示")
+            views.setTextViewText(R.id.insight_progress_exam, "")
+            views.setTextViewText(R.id.insight_legend_am, "上午 0")
+            views.setTextViewText(R.id.insight_legend_pm, "下午 0")
+            views.setTextViewText(R.id.insight_legend_ev, "晚间 0")
+            views.setTextViewText(R.id.insight_prison_score, "--")
+            views.setTextViewText(R.id.insight_prison_level, "")
+        } else {
+            val today = LocalDate.now()
+            val term = TermSpec(schedule.xnm, schedule.term)
+            val termStart = s.termStartFor(term)
+            val week = TermCalculator.weekOf(termStart, today)
+            val inTerm = week in 1..s.termWeeks
+            val courses = schedule.courses
+            val pts = s.periodTimes()
+            val progress = runCatching {
+                StatsCalculator.semesterProgress(courses, week, s.termWeeks)
+            }.getOrNull()
+            val bundle = runCatching {
+                StatsCalculator.compute(courses, week, s.termWeeks, pts)
+            }.getOrNull()
+            val morning = bundle?.morningLessons ?: 0
+            val afternoon = bundle?.afternoonLessons ?: 0
+            val evening = bundle?.eveningLessons ?: 0
+            val weekTotal = morning + afternoon + evening
+            val statDays = if (s.showWeekend) 7 else 5
+            val prison = runCatching {
+                StatsCalculator.prisonIndex(courses, week, pts, statDays)
+            }.getOrNull()
+
+            views.setTextViewText(
+                R.id.insight_title,
+                if (inTerm) "课程表洞察 · 第${week}周" else "课程表洞察 · 假期中",
+            )
+            views.setImageViewBitmap(R.id.insight_ring, insightRingBitmap(morning, afternoon, evening))
+            views.setTextViewText(R.id.insight_ring_total, if (weekTotal > 0) "$weekTotal" else "--")
+            views.setTextViewText(R.id.insight_ring_unit, "节/周")
+
+            views.setTextViewText(R.id.insight_progress_title, "学期进度 ${progress?.percent ?: 0}%")
+            views.setProgressBar(R.id.insight_progress_bar, 100, (progress?.percent ?: 0).coerceIn(0, 100), false)
+            views.setTextViewText(
+                R.id.insight_progress_sub,
+                "已上 ${progress?.doneLessons ?: 0} 节 · 剩 ${progress?.remainLessons ?: 0} 节",
+            )
+            views.setTextViewText(R.id.insight_progress_exam, "考试周 ${progress?.weeksToExam ?: 0} 周后")
+
+            val colorAm = if (morning > 0) 0xFF4E6EF2.toInt() else 0xFF8A8F99.toInt()
+            val colorPm = if (afternoon > 0) 0xFFF5A623.toInt() else 0xFF8A8F99.toInt()
+            val colorEv = if (evening > 0) 0xFF8B6CF0.toInt() else 0xFF8A8F99.toInt()
+            views.setTextViewText(R.id.insight_legend_am, "上午 $morning")
+            views.setTextColor(R.id.insight_legend_am, colorAm)
+            views.setTextViewText(R.id.insight_legend_pm, "下午 $afternoon")
+            views.setTextColor(R.id.insight_legend_pm, colorPm)
+            views.setTextViewText(R.id.insight_legend_ev, "晚间 $evening")
+            views.setTextColor(R.id.insight_legend_ev, colorEv)
+
+            val score = prison?.score ?: 0
+            val prisonColor = when {
+                score <= 40 -> 0xFF2EA049.toInt()
+                score <= 70 -> 0xFFFB8A00.toInt()
+                else -> 0xFFE0392E.toInt()
+            }
+            views.setTextViewText(R.id.insight_prison_score, if (prison != null) "$score" else "--")
+            views.setTextColor(R.id.insight_prison_score, prisonColor)
+            views.setTextViewText(R.id.insight_prison_level, prison?.level.orEmpty())
+            views.setTextColor(R.id.insight_prison_level, prisonColor)
+        }
+        views.setOnClickPendingIntent(R.id.insight_card, openApp(context, RC_INSIGHT, goto = "course", drawer = 3))
+        ids.forEach { runCatching { mgr.updateAppWidget(it, views) } }
+    }
+
+    /** 时段分布圆环：上午靛蓝 / 下午琥珀 / 晚间紫，底色为浅灰轨道；中心总节数由布局叠加 */
+    private fun insightRingBitmap(morning: Int, afternoon: Int, evening: Int, sizePx: Int = 168): android.graphics.Bitmap {
+        val bmp = android.graphics.Bitmap.createBitmap(sizePx, sizePx, android.graphics.Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(bmp)
+        val stroke = sizePx * 0.16f
+        val inset = stroke / 2f
+        val rect = android.graphics.RectF(inset, inset, sizePx - inset, sizePx - inset)
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            style = android.graphics.Paint.Style.STROKE
+            strokeWidth = stroke
+        }
+        paint.color = android.graphics.Color.argb(36, 128, 132, 144)
+        canvas.drawArc(rect, 0f, 360f, false, paint)
+        val total = morning + afternoon + evening
+        if (total > 0) {
+            val segs = listOf(
+                morning to android.graphics.Color.parseColor("#4E6EF2"),
+                afternoon to android.graphics.Color.parseColor("#F5A623"),
+                evening to android.graphics.Color.parseColor("#8B6CF0"),
+            )
+            var start = -90f
+            segs.forEach { (n, color) ->
+                val sweep = n * 360f / total
+                if (sweep > 0.5f) {
+                    paint.color = color
+                    canvas.drawArc(rect, start, sweep, false, paint)
+                }
+                start += sweep
+            }
+        }
+        return bmp
+    }
+
+    // ---------------- 洗衣机（2×1） ----------------
+
+    private fun renderWasher(context: Context, mgr: AppWidgetManager) {
+        val ids = idsOf(context, mgr, WasherWidgetProvider::class.java)
+        if (ids.isEmpty()) return
+        val views = RemoteViews(context.packageName, R.layout.widget_washer_small)
+        val store = WasherStore(context)
+        val active = runCatching { store.activeWash() }.getOrNull()
+        val now = System.currentTimeMillis()
+        if (active != null && active.endAtMs > now) {
+            val number = active.deviceName.ifBlank { store.selectedDeviceName() }
+                .ifBlank { I18n.tri("洗衣机", "Washer", "เครื่องซักผ้า") }
+            views.setTextViewText(R.id.washer_name, number)
+            val mode = active.modeName.ifBlank {
+                if (active.localMode) I18n.tri("桶自洁", "Tub Clean", "ล้างถัง")
+                else I18n.tri("洗涤中", "Washing", "กำลังซัก")
+            }
+            views.setTextViewText(
+                R.id.washer_status,
+                I18n.tri("当前订单：$mode", "Order: $mode", "ออเดอร์: $mode"),
+            )
+            val remainMin = ((active.endAtMs - now + 59_999L) / 60_000L).coerceAtLeast(0L)
+            views.setTextViewText(R.id.washer_action_label, I18n.tri("结束倒计时", "Ends in", "เหลือเวลา"))
+            views.setTextViewText(
+                R.id.washer_action,
+                if (remainMin <= 0L) I18n.tri("即将结束", "Finishing", "ใกล้เสร็จ")
+                else I18n.tri("剩 $remainMin 分钟", "${remainMin} min left", "เหลือ $remainMin นาที"),
+            )
+        } else {
+            val number = washerDeviceName(store)
+                .ifBlank { I18n.tri("洗衣机", "Washer", "เครื่องซักผ้า") }
+            views.setTextViewText(R.id.washer_name, number)
+            views.setTextViewText(R.id.washer_status, I18n.tri("当前无订单", "No active order", "ไม่มีออเดอร์"))
+            views.setTextViewText(R.id.washer_action_label, "")
+            views.setTextViewText(R.id.washer_action, I18n.tri("立即支付", "Pay now", "ชำระเลย"))
+        }
+        views.setOnClickPendingIntent(R.id.washer_card, openApp(context, RC_WASHER, goto = "washer"))
+        ids.forEach { runCatching { mgr.updateAppWidget(it, views) } }
+    }
+
+    private fun washerDeviceName(store: WasherStore): String {
+        val saved = store.selectedDeviceName()
+        if (saved.isNotBlank()) return saved
+        val imei = store.selectedImei()
+        val raw = store.cachedDevices()
+        if (raw.isBlank()) return ""
+        return runCatching {
+            val arr = JSONArray(raw)
+            var first = ""
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val name = o.optString("deviceName").ifBlank { o.optString("location") }
+                if (first.isBlank()) first = name
+                if (imei.isNotBlank() && o.optString("imei") == imei) return@runCatching name
+            }
+            first
+        }.getOrDefault("")
     }
 }

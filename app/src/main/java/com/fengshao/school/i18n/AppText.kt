@@ -18,8 +18,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.Modifier
 
 /**
- * 替换 Material3 Text：显示前先经过 [DynamicTranslator]，
- * 中文环境下原样输出；英文/泰语环境下自动翻译课程名、通知正文等运行时中文内容。
+ * 替换 Material3 Text：仅简体中文，原样输出（不再做运行时机器翻译）。
  */
 @Composable
 fun Text(
@@ -40,12 +39,9 @@ fun Text(
     minLines: Int = 1,
     onTextLayout: ((TextLayoutResult) -> Unit)? = null,
     style: TextStyle = LocalTextStyle.current,
-    translate: Boolean = true,
 ) {
-    // 每段文本只订阅自己的翻译状态：翻译完成后仅当前 Text 重组，不再整页一起刷新
-    val shown = if (translate) DynamicTranslator.displayState(text) else text
     MaterialText(
-        text = shown,
+        text = text,
         modifier = modifier,
         color = color,
         fontSize = fontSize,

@@ -25,7 +25,12 @@ object WidgetAlarm {
 
         // 按状态分档：上课中/临近上课 → 分钟级；当天倒计时中 → 数分钟；
         // 其余静态状态（明天/假期/无数据）→ 30 分钟兜底（覆盖深浅切换、跨天、天气过期）
-        val minutes = snap.status.refreshMinutes.coerceIn(1, 30)
+        // 洗衣机小组件有运行中订单时也要分钟级刷新结束倒计时
+        val washerRunning = runCatching {
+            com.fengshao.school.data.local.WasherStore(context).activeWash()
+                ?.let { it.endAtMs > System.currentTimeMillis() } == true
+        }.getOrDefault(false)
+        val minutes = if (washerRunning) 1 else snap.status.refreshMinutes.coerceIn(1, 30)
         val target = System.currentTimeMillis() + minutes * 60_000L
         try {
             val exactAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am.canScheduleExactAlarms()

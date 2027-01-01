@@ -31,6 +31,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
+@androidx.compose.runtime.Immutable
 data class MainUiState(
     val bootstrapped: Boolean = false,
     val loggedIn: Boolean = false,
@@ -69,8 +70,8 @@ data class MainUiState(
     val widgetCourseKey: String? = null,
     /** 点击学习通通知 → 首页自动打开通知中心抽屉 */
     val openNoticesRequested: Boolean = false,
-    /** 点击归寝打卡小组件 → 首页自动滑到归寝打卡栏 */
-    val openDormRequested: Boolean = false,
+    /** 点击小组件 → 首页自动滑到右侧抽屉指定栏（打开后即消费置空） */
+    val openDrawerPageRequested: Int? = null,
     /** 点击笔记提醒 → 打开对应课程详情（值为课程名） */
     val noteCourseRequested: String? = null,
     val welcomeSaving: Boolean = false,
@@ -375,6 +376,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             container.backgroundSyncError.value = null
             // 先清当前账号命名空间的课表缓存，再让 Store 把账号从已保存列表移除
             container.cache.clear()
+            com.fengshao.school.data.local.JwWidgetCache.clear(getApplication())
             container.settings.logout()
             val fresh = container.settings.first()
             _state.update {
@@ -570,10 +572,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun consumeOpenNotices() = _state.update { it.copy(openNoticesRequested = false) }
 
-    /** 归寝打卡小组件点击 → 首页直接打开归寝打卡栏 */
-    fun requestOpenDorm() = _state.update { it.copy(selectedTab = 0, openDormRequested = true) }
+    /** 桌面小组件点击 → 打开课程页并滑到指定抽屉栏 */
+    fun requestOpenDrawer(page: Int) =
+        _state.update { it.copy(selectedTab = 0, openDrawerPageRequested = page) }
 
-    fun consumeOpenDorm() = _state.update { it.copy(openDormRequested = false) }
+    fun consumeOpenDrawerPage() =
+        _state.update { it.copy(openDrawerPageRequested = null) }
 
     /** 笔记提醒通知点击 → 首页打开该课程详情 */
     fun openNotesForCourse(course: String) =

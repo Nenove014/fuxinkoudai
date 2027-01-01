@@ -206,7 +206,6 @@ fun CollapsibleLargeTitlePage(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         softWrap = false,
-                        translate = false,
                     )
                 }
 

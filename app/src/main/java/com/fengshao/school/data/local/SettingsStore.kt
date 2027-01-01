@@ -25,7 +25,7 @@ import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import java.time.LocalDate
 
-/** 福建信息职业技术学院 智慧教务接口基址 */
+/** 本校智慧教务接口基址 */
 const val DEFAULT_BASE_URL = "https://jw-api.fjpit.com"
 
 /** 已保存的教务账号快照（多账号切换用） */
@@ -81,8 +81,8 @@ data class AppSettings(
     val nameOverrides: Map<String, String> = emptyMap(),
     /** 每门课的本地标签：类型 / 学分 / 硬核标记（统计页画像用） */
     val courseMeta: Map<String, CourseMeta> = emptyMap(),
-    /** 总学费（元），用于学费回本统计 */
-    val tuitionFee: Int = 6000,
+    /** 本专业学费（元/学年），用于课程洞察学费换算；0 = 自动按教务专业名匹配 */
+    val tuitionFee: Int = 0,
     /** 用户手动添加的课程（本地，与教务课表合并显示） */
     val customCourses: List<com.fengshao.school.data.model.CustomCourse> = emptyList(),
     /** 统计页「空闲时间块分析」：用户手动添加的每周重复事务占用 */
@@ -280,7 +280,7 @@ class SettingsStore(private val context: Context) {
                     }.getOrNull()
                 }
                 ?: emptyMap(),
-            tuitionFee = p[Keys.tuitionFee] ?: 6000,
+            tuitionFee = p[Keys.tuitionFee] ?: 0,
             customCourses = p[Keys.customCourses]
                 ?.let { raw ->
                     runCatching {
@@ -488,8 +488,7 @@ class SettingsStore(private val context: Context) {
                 p.remove(Keys.fjpitDevice)
             }
             p[Keys.account] = account
-            val allowPersist = !com.fengshao.school.data.guard.StartupCheck.isRuntimeFlagged()
-            if (password != null && remember && allowPersist) {
+            if (password != null && remember) {
                 p[Keys.passwordEnc] = runCatching { Crypto.encrypt(password) }.getOrDefault("")
             } else {
                 p.remove(Keys.passwordEnc)

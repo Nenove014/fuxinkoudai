@@ -15,8 +15,8 @@ import android.os.Environment
 import android.provider.MediaStore
 import androidx.core.content.ContextCompat
 import com.fengshao.school.BuildConfig
-import com.fengshao.school.data.elec.ElecReading
-import com.fengshao.school.data.elec.ElecUsageStore
+import com.fengshao.school.data.local.ElecReading
+import com.fengshao.school.data.local.ElecUsageStore
 import org.json.JSONObject
 import java.io.File
 import java.security.MessageDigest
@@ -47,14 +47,16 @@ object LogExporter {
     private const val MAX_APP_LOG_BYTES = 3_500_000
     private const val MAX_LOGCAT_BYTES = 1_500_000
 
+    private const val SECRET_FIELDS =
+        "password|passwd|pwd|id_token|idToken|token|authorization|smscode|sms_code|captchaCode|authCode|wxCode|openid|unionid|session|sessionId|phone|mobile|account|username|userName|studentId|roomVerify"
     private val jsonSecret = Regex(
-        "(?i)\"(password|passwd|pwd|id_token|idToken|token|authorization|smscode|sms_code|captchaCode)\"\\s*:\\s*\"[^\"]*\""
+        "(?i)\"($SECRET_FIELDS)\"\\s*:\\s*\"[^\"]*\""
     )
     private val querySecret = Regex(
-        "(?i)\\b(password|passwd|pwd|id_token|idToken|token|authorization|smscode|sms_code|captchaCode)=([^&\\s\"']+)"
+        "(?i)\\b($SECRET_FIELDS)=([^&\\s\"']+)"
     )
     private val headerSecret = Regex(
-        "(?im)^(.*(?:authorization|x-id-token|cookie)\\s*:\\s*).+$"
+        "(?im)^(.*(?:authorization|x-id-token|cookie|set-cookie)\\s*:\\s*).+$"
     )
 
     fun exportToday(context: Context): Result {
@@ -62,7 +64,7 @@ object LogExporter {
         val now = LocalDateTime.now()
         val date = now.toLocalDate()
         val stamp = now.format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"))
-        val fileName = "fuxintong-log-$stamp.txt"
+        val fileName = "fuxinkoudai-log-$stamp.txt"
         return try {
             AppLog.i("LogExport", "开始导出当天日志 date=$date fileName=$fileName")
             val content = buildReport(app, date, now)
@@ -91,7 +93,7 @@ object LogExporter {
 
     private fun buildReport(context: Context, date: LocalDate, now: LocalDateTime): String {
         val sb = StringBuilder()
-        sb.appendLine("福信通 使用日志")
+        sb.appendLine("福信口袋 使用日志")
         sb.appendLine("========================================")
         sb.appendLine("导出时间：${now.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"))}")
         sb.appendLine("日志日期：$date")
@@ -275,7 +277,7 @@ object LogExporter {
         if (map.isEmpty()) "无"
         else map.entries.sortedByDescending { it.value }.take(12).joinToString("，") { "${it.key}=${it.value}" }
 
-    private fun redact(text: String): String = text
+    internal fun redact(text: String): String = text
         .replace(jsonSecret) { m -> "\"${m.groupValues[1]}\":\"***\"" }
         .replace(querySecret, "$1=***")
         .replace(headerSecret) { m -> "${m.groupValues[1]}***" }

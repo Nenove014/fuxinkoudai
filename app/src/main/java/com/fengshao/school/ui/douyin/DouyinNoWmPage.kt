@@ -128,9 +128,9 @@ fun DouyinNoWmPage(
             if (fail == 0) {
                 setMsg(
                     I18n.tri(
-                        "已保存 $ok 项到相册（图片 Pictures/福信通，视频 Movies/福信通）",
-                        "Saved $ok item(s) to gallery (images in Pictures/福信通, videos in Movies/福信通)",
-                        "บันทึก $ok รายการลงอัลบั้มแล้ว (ภาพอยู่ Pictures/福信通 วิดีโออยู่ Movies/福信通)",
+                        "已保存 $ok 项到相册（图片 Pictures/福信口袋，视频 Movies/福信口袋）",
+                        "Saved $ok item(s) to gallery (images in Pictures/福信口袋, videos in Movies/福信口袋)",
+                        "บันทึก $ok รายการลงอัลบั้มแล้ว (ภาพอยู่ Pictures/福信口袋 วิดีโออยู่ Movies/福信口袋)",
                     )
                 )
                 Toast.makeText(context, "已保存 $ok 项到相册", Toast.LENGTH_SHORT).show()
@@ -284,7 +284,7 @@ fun DouyinNoWmPage(
                 )
                 OutlinedTextField(
                     value = link,
-                    onValueChange = { link = it },
+                    onValueChange = { link = it.take(500) },
                     modifier = Modifier.fillMaxWidth(),
                     placeholder = {
                         Text(
@@ -466,9 +466,9 @@ fun DouyinNoWmPage(
 
             Text(
                 I18n.tri(
-                    "只支持公开分享链接（抖音 → 分享 → 复制链接）；私密、已删除或链接失效时无法解析。图片保存到 Pictures/福信通，视频保存到 Movies/福信通。",
-                    "Only public share links work (Douyin → Share → Copy link); private, deleted or expired posts cannot be parsed. Images go to Pictures/福信通, videos to Movies/福信通.",
-                    "ใช้ได้เฉพาะลิงก์แชร์สาธารณะ (Douyin → แชร์ → คัดลอกลิงก์) โพสต์ส่วนตัว/ถูกลบ/ลิงก์หมดอายุจะแยกไม่ได้ ภาพบันทึกที่ Pictures/福信通 วิดีโอบันทึกที่ Movies/福信通",
+                    "只支持公开分享链接（抖音 → 分享 → 复制链接）；私密、已删除或链接失效时无法解析。图片保存到 Pictures/福信口袋，视频保存到 Movies/福信口袋。",
+                    "Only public share links work (Douyin → Share → Copy link); private, deleted or expired posts cannot be parsed. Images go to Pictures/福信口袋, videos to Movies/福信口袋.",
+                    "ใช้ได้เฉพาะลิงก์แชร์สาธารณะ (Douyin → แชร์ → คัดลอกลิงก์) โพสต์ส่วนตัว/ถูกลบ/ลิงก์หมดอายุจะแยกไม่ได้ ภาพบันทึกที่ Pictures/福信口袋 วิดีโอบันทึกที่ Movies/福信口袋",
                 ),
                 fontSize = 11.5.sp,
                 lineHeight = 17.sp,

@@ -34,9 +34,19 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -65,6 +75,21 @@ import com.fengshao.school.ui.service.ServiceMessage
 import com.fengshao.school.ui.xuexitong.XuexitongLogin
 import com.fengshao.school.ui.xuexitong.XuexitongNotificationPermissionEffect
 import com.fengshao.school.ui.xuexitong.XuexitongViewModel
+
+/** 标记引导页里是否有输入框正在编辑；滑动翻页据此让位，避免抢走光标移动。 */
+internal val LocalWelcomeFieldFocused = androidx.compose.runtime.staticCompositionLocalOf { false }
+
+/** 供各登录表单上报「当前有输入框获得焦点」。 */
+@Composable
+internal fun WelcomeFieldFocusTracker(): Modifier {
+    var focused by remember { mutableStateOf(false) }
+    val setter = LocalWelcomeFieldFocusedSetter.current
+    LaunchedEffect(focused) { setter(focused) }
+    DisposableEffect(Unit) { onDispose { setter(false) } }
+    return Modifier.onFocusChanged { focused = it.isFocused }
+}
+
+private val LocalWelcomeFieldFocusedSetter = androidx.compose.runtime.staticCompositionLocalOf<(Boolean) -> Unit> { {} }
 
 private enum class WelcomeStep(
     private val labelRes: Int, private val titleRes: Int, private val subtitleRes: Int,
@@ -116,11 +141,27 @@ fun WelcomeScreen(mainModel: MainViewModel) {
         ) {
             service = null
         }
-}
+    }
+
+    // 账号密码登录成功（或首次拉取完成）后从「登录教务」页自动进入下一步，不需要用户再点按钮
+    LaunchedEffect(main.loggedIn, main.firstFetchActive, step) {
+        if (step == WelcomeStep.TEACHING.ordinal && main.loggedIn && !main.firstFetchActive) {
+            go(WelcomeStep.TEACHING.ordinal + 1)
+        }
+    }
 
     val pages = WelcomeStep.entries.take(step + 1).map { it.name } + listOfNotNull(service)
+    // 输入框是否正在编辑（由教学号/密码、悠洗、学习通等表单上报）
+    var fieldEditing by remember { mutableStateOf(false) }
+    val setFieldEditing: (Boolean) -> Unit = { fieldEditing = it }
     LifeTheme {
-        CompositionLocalProvider(LocalPredictiveBack provides main.settings.predictiveBack) {
+        CompositionLocalProvider(
+            LocalPredictiveBack provides main.settings.predictiveBack,
+            // 引导页有整页插画背景：卡片走「自定义背景」分支，只保留折射与高光，不糊成白雾
+            com.fengshao.school.ui.components.LocalPageSurfaceAlpha provides 0.78f,
+            LocalWelcomeFieldFocused provides fieldEditing,
+            LocalWelcomeFieldFocusedSetter provides setFieldEditing,
+        ) {
             val isService = service != null
             val current = WelcomeStep.entries[step]
             val canContinue = !busy && (current != WelcomeStep.TEACHING ||
@@ -129,7 +170,6 @@ fun WelcomeScreen(mainModel: MainViewModel) {
                 step = current,
                 onBack = if (current == WelcomeStep.INTRO) null else ::back,
                 backEnabled = !main.loginBusy && !main.firstFetchActive && !main.welcomeSaving,
-                onLanguage = { editor = "language" },
                 nextLabel = when {
                     isService -> I18n.t(R.string.i18n_1327)
                     current == WelcomeStep.INTRO -> I18n.t(R.string.i18n_1328)
@@ -148,7 +188,7 @@ fun WelcomeScreen(mainModel: MainViewModel) {
                 error = main.welcomeError,
                 servicePage = isService,
             ) {
-                PageStack(pages, ::back, motion = PageMotion.WELCOME) { page ->
+                PageStack(pages, ::back, motion = PageMotion.WELCOME, transparent = true) { page ->
                     holder.SaveableStateProvider(page) {
                         val current = if (page == "washer" || page == "xuexitong") WelcomeStep.SERVICES else WelcomeStep.valueOf(page)
                         WelcomeBody(step = current,
@@ -165,6 +205,10 @@ fun WelcomeScreen(mainModel: MainViewModel) {
                             },
                             isService = page == "washer" || page == "xuexitong",
                         ) {
+                            CompositionLocalProvider(
+                                LocalWelcomeFieldFocused provides fieldEditing,
+                                LocalWelcomeFieldFocusedSetter provides setFieldEditing,
+                            ) {
                             when (page) {
                                 "washer" -> {
                                     WasherLogin(washer, washerModel, showHeading = false, submitLabel = I18n.t(R.string.i18n_1204))
@@ -228,6 +272,7 @@ fun WelcomeScreen(mainModel: MainViewModel) {
                                     }
                                 }
                             }
+                            }
                         }
                     }
                 }
@@ -242,49 +287,84 @@ fun WelcomeScreen(mainModel: MainViewModel) {
 @Composable
 private fun WelcomeLayout(
     step: WelcomeStep, onBack: (() -> Unit)?, backEnabled: Boolean,
-    onLanguage: () -> Unit,
     nextLabel: String, nextEnabled: Boolean, saving: Boolean, onNext: () -> Unit,
     skip: (() -> Unit)?, error: String?, servicePage: Boolean, content: @Composable () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) .98f else 1f, tween(if (pressed) 80 else 160), label = "welcome-button")
-    Column(Modifier.fillMaxSize().background(appBackground())
-        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-        .navigationBarsPadding().imePadding()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
-                if (onBack != null) LiquidIconButton(onClick = onBack, enabled = backEnabled) {
-                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, I18n.t(R.string.i18n_0969), tint = InkDark)
-                }
-            }
-            Text(I18n.t(R.string.i18n_1348), color = InkMid, fontSize = 13.sp, modifier = Modifier.weight(1f))
-            WelcomeLanguageButton(onLanguage)
-        }
-        WelcomeStepCounter(step)
-        Box(Modifier.weight(1f).fillMaxWidth()) { content() }
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 8.dp, bottom = 16.dp)) {
-            if (error != null) Text(error, color = MaterialTheme.colorScheme.error, fontSize = 12.sp,
-                modifier = Modifier.padding(bottom = 8.dp))
-            LiquidButton(onClick = onNext, enabled = nextEnabled, interactionSource = interaction,
-                modifier = Modifier.fillMaxWidth().height(52.dp).graphicsLayer { scaleX = scale; scaleY = scale },
-                shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.buttonColors(containerColor = BrandGreen)) {
-                if (saving) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
-                else {
-                    AnimatedContent(nextLabel, transitionSpec = {
-                        fadeIn(tween(140)) togetherWith fadeOut(tween(100))
-                    }, label = "welcome-action-label") { label ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(label, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                            Spacer(Modifier.width(10.dp))
-                            Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, Modifier.size(18.dp))
-                        }
+    val kbVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    // 输入框是否正在编辑，由外层 CompositionLocal 提供（表单内上报）
+    val fieldEditing = LocalWelcomeFieldFocused.current
+    Box(Modifier.fillMaxSize()) {
+    // 整页背景：竖版插画铺满全屏，上面压一层白色渐变保证文字可读
+    Image(
+        painter = painterResource(R.drawable.welcome_bg),
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = Modifier.fillMaxSize(),
+    )
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    // 只在顶部压一点白，保证标题可读；中下部留出插画本身
+                    0f to Color.White.copy(alpha = 0.55f),
+                    0.30f to Color.White.copy(alpha = 0.18f),
+                    0.62f to Color.White.copy(alpha = 0.00f),
+                    1f to Color.White.copy(alpha = 0.10f),
+                )
+            ),
+    )
+        Box(Modifier.fillMaxSize().then(swipeToAdvance(
+            enabled = nextEnabled,
+            onPrevEnabled = onBack != null && backEnabled,
+            onNext = onNext,
+            onPrev = { if (onBack != null && backEnabled) onBack() },
+        ))) {
+        Column(Modifier.fillMaxSize()
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+            .navigationBarsPadding().imePadding()) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+                    if (onBack != null) LiquidIconButton(onClick = onBack, enabled = backEnabled) {
+                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, I18n.t(R.string.i18n_0969), tint = InkDark)
                     }
                 }
+                Text(I18n.t(R.string.i18n_1348), color = InkMid, fontSize = 13.sp, modifier = Modifier.weight(1f))
             }
-            Box(Modifier.fillMaxWidth().height(44.dp), contentAlignment = Alignment.Center) {
-                if (skip != null) LiquidTextButton(onClick = skip) { Text(I18n.t(R.string.i18n_1349), color = InkMid) }
-                else {
+            WelcomeStepCounter(step)
+            Box(Modifier.weight(1f).fillMaxWidth()) { content() }
+            if (!kbVisible) Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 8.dp, bottom = 16.dp)) {
+            if (error != null) Text(error, color = MaterialTheme.colorScheme.error, fontSize = 12.sp,
+                modifier = Modifier.padding(bottom = 8.dp))
+            if (saving) Box(Modifier.fillMaxWidth().height(44.dp), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(Modifier.size(22.dp), color = BrandGreen, strokeWidth = 2.dp)
+            }
+            Box(Modifier.fillMaxWidth().heightIn(min = 44.dp), contentAlignment = Alignment.Center) {
+                if (step == WelcomeStep.INTRO && !servicePage) {
+                    // 第一引导页：白底液态玻璃「下一步」，与其他页底部操作保持一致的视觉份量
+                    LiquidButton(
+                        onClick = onNext,
+                        enabled = nextEnabled,
+                        interactionSource = interaction,
+                        modifier = Modifier.fillMaxWidth().height(52.dp).graphicsLayer { scaleX = scale; scaleY = scale },
+                        shape = RoundedCornerShape(26.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color.White.copy(alpha = 0.88f),
+                            contentColor = InkDark,
+                            disabledContainerColor = Color.White.copy(alpha = 0.55f),
+                            disabledContentColor = InkMid,
+                        ),
+                    ) {
+                        Text(nextLabel, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.width(10.dp))
+                        Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, Modifier.size(18.dp))
+                    }
+                } else if (skip != null) {
+                    LiquidTextButton(onClick = skip) { Text(I18n.t(R.string.i18n_1349), color = InkMid) }
+                } else {
                     val hint = when {
                         servicePage -> I18n.t(R.string.i18n_1350)
                         step == WelcomeStep.SERVICES -> I18n.t(R.string.i18n_1351)
@@ -294,25 +374,62 @@ private fun WelcomeLayout(
                 }
             }
         }
+        }
+        }
     }
 }
 
+/**
+ * 引导页滑动手势：向右滑 = 上一页，向左滑 = 下一页，阈值取屏幕宽度的一小段。
+ *
+ * 挂在整页容器上而不是内容区：内容区的 verticalScroll 和文本框会把横向拖动吃掉，
+ * 挂在父层用 PointerEventPass.Initial 先一步读到位移再决定是否消费，
+ * 纵向滚动照常交给子节点，点击也不受影响（只有横向位移足够才 consume）。
+ */
 @Composable
-private fun WelcomeLanguageButton(onClick: () -> Unit) {
-    val translating by com.fengshao.school.i18n.DynamicTranslator.translating.collectAsState()
-    // 统一用全球通用的 "Language"，不随当前语言变化，外国用户一眼能认出来
-    LiquidTextButton(
-        onClick = onClick,
-        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-        colors = ButtonDefaults.textButtonColors(containerColor = BrandGreenSoft),
-    ) {
-        if (translating) {
-            CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp, color = BrandGreen)
-            Spacer(Modifier.width(6.dp))
+private fun swipeToAdvance(
+    enabled: Boolean,
+    onPrevEnabled: Boolean,
+    onNext: () -> Unit,
+    onPrev: () -> Unit,
+): Modifier {
+    // pointerInput 的 key 固定，手势协程不会因布尔抖动重启；
+    // 用 rememberUpdatedState 持有最新回调，避免执行旧重组捕获的 go(旧 step)。
+    val nextNow by rememberUpdatedState(onNext)
+    val prevNow by rememberUpdatedState(onPrev)
+    val canNextNow by rememberUpdatedState(enabled)
+    val canPrevNow by rememberUpdatedState(onPrevEnabled)
+    return Modifier.pointerInput(Unit) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            var totalX = 0f
+            var totalY = 0f
+            var decided = false
+            var horizontal = false
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                if (!change.pressed) break
+                val dx = change.positionChange().x
+                val dy = change.positionChange().y
+                totalX += dx
+                totalY += dy
+                if (!decided && (kotlin.math.abs(totalX) > 24f || kotlin.math.abs(totalY) > 24f)) {
+                    decided = true
+                    horizontal = kotlin.math.abs(totalX) > kotlin.math.abs(totalY)
+                }
+                if (decided && horizontal) {
+                    // 吃掉横向位移，避免它再去滚列表 / 拖光标
+                    change.consume()
+                }
+            }
+            if (decided && horizontal) {
+                val threshold = size.width * 0.10f
+                // 右滑（手指往右，X 增大）= 上一页；左滑（X 减小）= 下一页
+                if (totalX > threshold && canPrevNow) prevNow()
+                else if (totalX < -threshold && canNextNow) nextNow()
+            }
         }
-        Icon(Icons.Outlined.Language, null, tint = BrandGreen, modifier = Modifier.size(16.dp))
-        Spacer(Modifier.width(4.dp))
-        Text("Language", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = BrandGreen)
     }
 }
 
@@ -403,14 +520,14 @@ private fun WelcomeBody(step: WelcomeStep, title: String, subtitle: String, isSe
 
 @Composable
 private fun WelcomeIntro() {
-    IntroReveal(0, scale = true) {
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            Image(painterResource(R.drawable.ic_launcher_playstore), I18n.t(R.string.i18n_1354), modifier = Modifier.size(128.dp))
-        }
-    }
     IntroReveal(70) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Image(
+                painter = painterResource(R.drawable.ic_launcher_playstore),
+                contentDescription = I18n.t(R.string.i18n_1354),
+                modifier = Modifier.size(96.dp).clip(RoundedCornerShape(24.dp)),
+            )
             Text(WelcomeStep.INTRO.title, color = InkDark, fontSize = 28.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
             Text(WelcomeStep.INTRO.subtitle, color = InkMid, fontSize = 14.sp, lineHeight = 22.sp,
@@ -420,7 +537,23 @@ private fun WelcomeIntro() {
     IntroReveal(140) {
         SettingsSection {
             WelcomeFeature(I18n.t(R.string.i18n_0175), I18n.t(R.string.i18n_1355), Icons.Outlined.CalendarMonth)
-            WelcomeFeature(I18n.t(R.string.i18n_0170), I18n.t(R.string.i18n_1356), Icons.Outlined.LocalLaundryService)
+            WelcomeFeature(I18n.tri("悠洗", "U-Wash", "ยูวอช"), I18n.tri("查看设备与价目、下单支付", "Check machines and prices, pay in app", "ดูเครื่องและราคา สั่งซื้อและชำระเงิน"), Icons.Outlined.LocalLaundryService)
+            WelcomeFeature(I18n.tri("学习通", "Xuexitong", "เสวี่ยซีทง"), I18n.tri("作业提醒", "Assignment reminders", "แจ้งเตือนการบ้าน"), Icons.Outlined.Notifications)
+            WelcomeFeature(I18n.tri("完美校园", "Perfect Campus", "เพอร์เฟกต์แคมปัส"), I18n.tri("当前剩余电费", "Remaining electricity balance", "ค่าไฟคงเหลือ"), Icons.Outlined.Bolt)
+        }
+    }
+    IntroReveal(200) {
+        Row(
+            Modifier.fillMaxWidth().padding(top = 4.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                I18n.tri("向左滑动继续，或点下方下一步", "Swipe left to continue, or tap Next below", "ปัดไปทางซ้ายเพื่อไปต่อ หรือแตะถัดไปด้านล่าง"),
+                color = InkMid, fontSize = 12.sp,
+            )
+            Spacer(Modifier.width(6.dp))
+            Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, Modifier.size(14.dp), tint = InkMid)
         }
     }
 }

@@ -191,11 +191,21 @@ fun NoteViewSheet(
  * 缩到高度上限又会只剩窄窄一条、右边一大片空白。所以长图统一「铺满宽 + 从顶部裁」，
  * 看起来像一页纸的开头，想看全就点开全屏。
  */
+/** 笔记图片按最长边降采样解码，避免 3200×8000 这类长图整张解码占用上百 MB */
+internal fun decodeSampledBitmap(path: String, maxDim: Int = 2048): android.graphics.Bitmap? = runCatching {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(path, bounds)
+    val longest = maxOf(bounds.outWidth, bounds.outHeight)
+    var sample = 1
+    while (longest / sample > maxDim) sample *= 2
+    BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample })
+}.getOrNull()
+
 @Composable
 private fun NoteBigImage(path: String, onClick: () -> Unit) {
     val bitmapState = androidx.compose.runtime.produceState<android.graphics.Bitmap?>(initialValue = null, path) {
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            runCatching { BitmapFactory.decodeFile(path) }.getOrNull()
+            decodeSampledBitmap(path)
         }
     }
     val bitmap = bitmapState.value
@@ -245,7 +255,7 @@ private fun NoteBigImage(path: String, onClick: () -> Unit) {
 private fun FullScreenImage(path: String, onDismiss: () -> Unit) {
     val bitmapState = androidx.compose.runtime.produceState<android.graphics.Bitmap?>(initialValue = null, path) {
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            runCatching { BitmapFactory.decodeFile(path) }.getOrNull()
+            decodeSampledBitmap(path)
         }
     }
     val bitmap = bitmapState.value

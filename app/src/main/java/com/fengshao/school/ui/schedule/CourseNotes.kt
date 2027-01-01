@@ -425,7 +425,7 @@ fun NoteEditorSheet(
                     Box(Modifier.size(72.dp)) {
                         val bitmapState = androidx.compose.runtime.produceState<android.graphics.Bitmap?>(initialValue = null, path) {
                             value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                runCatching { BitmapFactory.decodeFile(path) }.getOrNull()
+                                decodeSampledBitmap(path)
                             }
                         }
                         val bitmap = bitmapState.value

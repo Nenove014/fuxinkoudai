@@ -8,11 +8,12 @@ import android.content.Intent
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.fengshao.school.data.elec.CloudPayApi
-import com.fengshao.school.data.elec.ElecAccount
+import com.fengshao.school.data.local.ElecAccount
 import com.fengshao.school.data.elec.ElecException
-import com.fengshao.school.data.elec.ElecStore
-import com.fengshao.school.data.elec.ElecUsageStats
-import com.fengshao.school.data.elec.ElecUsageStore
+import com.fengshao.school.data.local.ElecStore
+import com.fengshao.school.data.local.ElecUsageStats
+import com.fengshao.school.data.local.ElecUsageStore
+import com.fengshao.school.data.local.InputSanitizers
 import com.fengshao.school.data.elec.WanxiaoApi
 import com.fengshao.school.data.elec.WanxiaoAuthException
 import com.fengshao.school.data.elec.WanxiaoSmsRequired
@@ -35,6 +36,7 @@ data class ElecRoom(
     val name: String,
 )
 
+@androidx.compose.runtime.Immutable
 data class ElecUiState(
     val loggedIn: Boolean = false,
     /** 登录会话凭证（可能带平台后缀），用于云缴费入口 */
@@ -47,7 +49,6 @@ data class ElecUiState(
     val needSms: Boolean = false,
     val busy: Boolean = false,
     val smsSent: Boolean = false,
-    val smsSeconds: Int = 0,
     /** 已绑定的房间码（校区-楼栋-楼层-房间） */
     val roomVerify: String = "",
     val roomDesc: String = "",
@@ -111,7 +112,7 @@ data class ElecUiState(
     /** 用电统计：预计可用天数 / 本月已用 / 近 7 天柱状图 */
     val usage: ElecUsageStats = ElecUsageStats(),
 ) {
-    val validPhone: Boolean get() = phone.matches(Regex("^1\\d{10}$"))
+    val validPhone: Boolean get() = InputSanitizers.isValidPhone(phone)
     val hasRoom: Boolean get() = roomVerify.isNotBlank()
 
     /** 实际要充的金额（元）：选中预设优先，否则用自定义输入 */
@@ -120,8 +121,8 @@ data class ElecUiState(
 
     /** 金额是否合法（0 < 金额 ≤ 2000 元，最多两位小数） */
     val validAmount: Boolean
-        get() = amountYuan.toDoubleOrNull()?.let { it > 0 && it <= 2000.0 } == true &&
-            amountYuan.matches(Regex("^\\d+(\\.\\d{1,2})?$"))
+        get() = InputSanitizers.isValidAmount(amountYuan) &&
+            amountYuan.toDoubleOrNull()?.let { it > 0 && it <= 2000.0 } == true
 }
 
 /**
@@ -161,6 +162,11 @@ class ElecViewModel(application: Application) : AndroidViewModel(application) {
     )
     val state = _state.asStateFlow()
 
+    /** 验证码倒计时独立流：每秒只刷新按钮文案，不更新整份 UiState、不触发整页重组 */
+    private val _smsSeconds = MutableStateFlow(0)
+    val smsSeconds = _smsSeconds.asStateFlow()
+    private var smsTimerJob: kotlinx.coroutines.Job? = null
+
     init {
         // 恢复未完成的支付订单：杀进程后「我已支付，查询到账」仍能凭落盘的三把钥匙查单
         store.pendingOrder()?.let { p ->
@@ -192,8 +198,8 @@ class ElecViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun phone(v: String) { _state.update { it.copy(phone = v, message = null) } }
-    fun password(v: String) { _state.update { it.copy(password = v, message = null) } }
+    fun phone(v: String) { _state.update { it.copy(phone = v.filter { c -> c.isDigit() }.take(15), message = null) } }
+    fun password(v: String) { _state.update { it.copy(password = v.take(64), message = null) } }
     fun smsCode(v: String) { _state.update { it.copy(smsCode = v.filter { c -> c.isDigit() }.take(6), message = null) } }
     fun switchMode() { _state.update { it.copy(usePassword = !it.usePassword, needSms = false, message = null) } }
 
@@ -222,7 +228,7 @@ class ElecViewModel(application: Application) : AndroidViewModel(application) {
 
     /** 发送短信验证码 */
     fun sendSms() {
-        if (_state.value.busy || !_state.value.validPhone || _state.value.smsSeconds > 0) return
+        if (_state.value.busy || !_state.value.validPhone || _smsSeconds.value > 0) return
         _state.update { it.copy(busy = true, message = null, error = false) }
         viewModelScope.launch {
             try {
@@ -230,12 +236,14 @@ class ElecViewModel(application: Application) : AndroidViewModel(application) {
                     val deviceId = store.deviceId()
                     wanxiaoApi.sendSms(_state.value.phone, deviceId)
                 }
-                _state.update { it.copy(smsSent = true, needSms = true, smsSeconds = 60, message = I18n.t(R.string.i18n_0259)) }
-                // 倒计时在独立协程里跑，绝不能占着 busy 把按钮锁 60 秒
-                viewModelScope.launch {
-                    while (_state.value.smsSeconds > 0) {
+                _state.update { it.copy(smsSent = true, needSms = true, message = I18n.t(R.string.i18n_0259)) }
+                // 倒计时独立流 + 独立协程：每秒只更新按钮秒数，不整页重组，也不占着 busy
+                _smsSeconds.value = 60
+                smsTimerJob?.cancel()
+                smsTimerJob = viewModelScope.launch {
+                    while (_smsSeconds.value > 0) {
                         kotlinx.coroutines.delay(1000)
-                        _state.update { it.copy(smsSeconds = (it.smsSeconds - 1).coerceAtLeast(0)) }
+                        _smsSeconds.update { (it - 1).coerceAtLeast(0) }
                     }
                 }
             } catch (e: CancellationException) {
@@ -611,10 +619,83 @@ class ElecViewModel(application: Application) : AndroidViewModel(application) {
             _state.update { it.copy(paying = true, payResult = null, message = null, error = false) }
             val app = getApplication<Application>()
             val flowId = "elec-" + System.currentTimeMillis()
+            AppLog.event("ElecPay", "pay_start", "flowId" to flowId, "channel" to channel, "amount" to _state.value.amountYuan)
             try {
                 withContext(Dispatchers.IO) {
                     ensureSession()
                     val payAmount = _state.value.amountYuan
+                    if (channel == PayChannel.ALIPAY) {
+                        // 支付宝小程序支付（0107）：旧 0104 APP 支付已被支付宝以「商家收款账户异常」拒绝。
+                        // 下单拿 thirdPayOrderNo → 打开支付宝 H5 confirmPay 页 → 用户点确认支付 → tradePay 收银台。
+                        val s0 = _state.value
+                        val roomName = s0.roomDesc.ifBlank { s0.roomVerify }
+                        val tokenMd5 = runCatching {
+                            java.security.MessageDigest.getInstance("MD5")
+                                .digest(cloudApi.token.toByteArray())
+                                .joinToString("") { "%02x".format(it) }.take(8)
+                        }.getOrDefault("")
+                        AppLog.event(
+                            "ElecPay", "alipay_mini_create_start",
+                            "flowId" to flowId, "tokenPrefix" to cloudApi.token.take(8),
+                            "tokenLen" to cloudApi.token.length, "hasSession" to cloudApi.hasSession(),
+                            "tokenSuffix" to cloudApi.token.substringAfterLast("_", ""),
+                            "tokenMd5" to tokenMd5,
+                            "room" to s0.roomVerify, "amount" to payAmount,
+                        )
+                        val mini = cloudApi.smallProgramCreateOrder(
+                            idserial = s0.idserial,
+                            roomVerify = s0.roomVerify,
+                            roomName = roomName,
+                            amountYuan = payAmount,
+                        )
+                        _state.update {
+                            it.copy(
+                                lastOrderNo = mini.orderNo,
+                                lastPayOrderNo = mini.orderNo,
+                                lastJourno = "",
+                                lastMerchantno = "",
+                                lastPayAmount = payAmount,
+                            )
+                        }
+                        // 杀 App 后仍可按 orderNo 查单（wap queryOrder 对小程序单号同样有效）
+                        store.savePendingOrder(mini.orderNo, "", "", payAmount)
+                        AppLog.event(
+                            "ElecPay", "alipay_mini_order_ok",
+                            "flowId" to flowId, "orderNo" to mini.orderNo,
+                            "thirdPayOrderno" to mini.thirdPayOrderNo.take(12), "amount" to payAmount,
+                        )
+                        val payProName = when {
+                            roomName.contains("杜园") -> "杜园用电支出"
+                            roomName.contains("龙腰") -> "龙腰用电支出"
+                            else -> "平潭用电支出"
+                        }
+                        val ok = AlipayLauncher.launchMiniPay(
+                            context = activity!!,
+                            token = cloudApi.token,
+                            orderNo = mini.orderNo,
+                            thirdPayOrderNo = mini.thirdPayOrderNo,
+                            amountYuan = payAmount,
+                            roomVerify = s0.roomVerify,
+                            roomName = roomName,
+                            payProName = payProName,
+                            payProId = CloudPayApi.PAY_PRO_ID,
+                            schoolCode = CloudPayApi.SCHOOL_CODE,
+                        )
+                        AppLog.event(
+                            "ElecPay", "alipay_mini_launch",
+                            "flowId" to flowId, "orderNo" to mini.orderNo, "ok" to ok,
+                        )
+                        if (!ok) throw ElecException(I18n.t(R.string.i18n_0270))
+                        _state.update {
+                            it.copy(payResult = I18n.tri(
+                                "请在支付宝页面点「确认支付」完成付款，支付后返回会自动查询到账",
+                                "Tap “Confirm payment” in Alipay; returning here checks the result automatically",
+                                "โปรดแตะ «ยืนยันการชำระเงิน» ใน Alipay ระบบจะตรวจสอบผลอัตโนมัติเมื่อกลับมา",
+                            ))
+                        }
+                        autoPollElecPay(maxSeconds = 180)
+                        return@withContext
+                    }
                     val order = cloudApi.createPayOrder(
                         idserial = _state.value.idserial,
                         roomVerify = _state.value.roomVerify,
@@ -636,29 +717,6 @@ class ElecViewModel(application: Application) : AndroidViewModel(application) {
 
                     AppLog.event("ElecPay", "prepay_start", "flowId" to flowId, "channel" to channel, "amount" to payAmount, "orderNo" to order.orderNo)
                     when (channel) {
-                        PayChannel.ALIPAY -> {
-                            val paymsg = cloudApi.prepayOrder(order.orderInfo, CloudPayApi.PAYWAY_ALIPAY)
-                            val param = paymsg.optString("alipayparam")
-                            if (param.isBlank()) throw ElecException(I18n.t(R.string.i18n_0273))
-                            rememberPayOrderNo(paymsg.optString("__orderno", ""))
-                            AppLog.event("ElecPay", "alipay_prepay_ok", "flowId" to flowId, "orderNo" to order.orderNo, "paramLen" to param.length)
-                            // payV2 阻塞直到用户在支付宝里完成/取消，已在 IO 线程；
-                            // PayTask 需要 Activity 才能拉起支付宝收银页。
-                            // ⚠ 支付宝 SDK 有同步回调：resultStatus=9000 即成功，
-                            // 不需要像微信那样靠轮询猜（用户就在本 App 弹出的收银台里付完）。
-                            val outcome = AlipayLauncher.payDetailed(activity!!, param)
-                            val status = outcome.status
-                            AppLog.event("ElecPay", "alipay_outcome", "flowId" to flowId, "orderNo" to order.orderNo, "status" to status, "memo" to outcome.memo.take(120))
-                            _state.update { it.copy(payResult = AlipayLauncher.describe(outcome)) }
-                            if (status == AlipayLauncher.RESULT_SUCCESS ||
-                                status == AlipayLauncher.RESULT_PROCESSING) {
-                                refreshQuiet()
-                                if (status == AlipayLauncher.RESULT_SUCCESS) {
-                                    recordPay(_state.value.lastPayOrderNo, _state.value.lastPayAmount, paid = true)
-                                }
-                            }
-                        }
-
                         PayChannel.WECHAT -> {
                             val paymsg = cloudApi.prepayOrder(order.orderInfo, CloudPayApi.PAYWAY_WECHAT)
                             rememberPayOrderNo(paymsg.optString("__orderno", ""))
@@ -698,17 +756,18 @@ class ElecViewModel(application: Application) : AndroidViewModel(application) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: ElecException) {
-                AppLog.w("ElecPay", "flowId=$flowId ElecException: ${e.message}")
+                AppLog.w("ElecPay", "flowId=$flowId channel=$channel orderNo=${_state.value.lastOrderNo} ElecException: ${e.message}")
                 val m = e.message ?: I18n.t(R.string.i18n_0025)
                 // 学号校验失败时给出明确修改指引
                 val hint = if (m.contains("用户不存在")) "$m —— 请检查上方「学号」是否与本人学号完全一致" else m
                 _state.update { it.copy(message = hint, error = true) }
             } catch (e: WanxiaoAuthException) {
+                // 支付通道认证失败不等于登录态失效：电量查询等其它接口仍可用，
+                // 这里只提示本次支付失败，不清理 token、不把用户踢回登录页。
                 AppLog.w("ElecPay", "flowId=$flowId WanxiaoAuthException: ${e.message}")
-                store.expire()
+                AppLog.w("ElecPay", "flowId=$flowId lastTrade=${cloudApi.lastTradeDebug}")
                 _state.update {
-                    it.copy(loggedIn = false, message = e.message, error = true,
-                        lastPayOrderNo = "", lastJourno = "", lastMerchantno = "", lastPayAmount = "")
+                    it.copy(message = e.message ?: I18n.t(R.string.i18n_0025), error = true)
                 }
             } catch (e: Exception) {
                 AppLog.e("ElecPay", "flowId=$flowId pay failed: ${e.javaClass.simpleName}: ${e.message}", e)
@@ -726,14 +785,16 @@ class ElecViewModel(application: Application) : AndroidViewModel(application) {
      * 所以"付完自动回来"只能靠自己：轮询 queryOrder 拿到 paid → 拉回前台 + 刷电量。
      * 超时则提示手动点「我已支付，查询到账」（confirmPaid 仍保留作兜底）。
      */
-    private fun autoPollElecPay() {
+    private fun autoPollElecPay(maxSeconds: Int = 90) {
+        if (_state.value.checkingOrder) return // 手动查单进行中，不重复开轮询
         autoPollJob?.cancel()
         autoPollJob = viewModelScope.launch {
             var waited = 0
-            while (waited < 90) {
+            val startToken = _state.value.token
+            while (waited < maxSeconds) {
                 kotlinx.coroutines.delay(3000)
                 waited += 3
-                if (_state.value.token.isBlank()) return@launch
+                if (_state.value.token.isBlank() || _state.value.token != startToken) return@launch
                 val st = withContext(Dispatchers.IO) {
                     runCatching {
                         val s0 = _state.value
@@ -827,6 +888,7 @@ class ElecViewModel(application: Application) : AndroidViewModel(application) {
 
     fun confirmPaid() {
         if (_state.value.busy || _state.value.paying || _state.value.checkingOrder) return
+        autoPollJob?.cancel() // 与自动轮询互斥：手动查单优先，避免双通道重复提示/重复入账
         _state.update { it.copy(checkingOrder = true, payResult = I18n.t(R.string.i18n_0283), message = null, error = false) }
         viewModelScope.launch {
             try {
@@ -949,6 +1011,8 @@ class ElecViewModel(application: Application) : AndroidViewModel(application) {
         return out
     }
 
+    private var autoSendSmsAfterAction = false
+
     private fun runAction(action: suspend () -> Unit) {
         if (_state.value.busy) return
         _state.update { it.copy(busy = true, message = null, error = false) }
@@ -961,11 +1025,8 @@ class ElecViewModel(application: Application) : AndroidViewModel(application) {
                 // 密码登录需要二次验证时 → 展开验证码分支并自动下发短信，
                 // 用户回到界面即可看到已发送 + 倒计时，无需再手点“发送验证码”。
                 _state.update { it.copy(needSms = true, message = e.message ?: I18n.t(R.string.i18n_0286), error = false) }
-                // 当前仍在 runAction 内（busy=true），另起协程等 busy 归零后自动发码
-                viewModelScope.launch {
-                    while (_state.value.busy) kotlinx.coroutines.delay(120)
-                    sendSms()
-                }
+                // 不在 busy 期间轮询忙等：打标记，等 finally 释放 busy 后立即发码
+                autoSendSmsAfterAction = true
             } catch (e: WanxiaoAuthException) {
                 AppLog.w("Elec", "auth_fail: ${e.message}")
                 store.expire()
@@ -981,6 +1042,10 @@ class ElecViewModel(application: Application) : AndroidViewModel(application) {
                 _state.update { it.copy(message = e.message ?: I18n.t(R.string.i18n_0287), error = true) }
             } finally {
                 _state.update { it.copy(busy = false) }
+                if (autoSendSmsAfterAction) {
+                    autoSendSmsAfterAction = false
+                    sendSms()
+                }
             }
         }
     }

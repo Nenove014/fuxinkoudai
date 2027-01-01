@@ -9,7 +9,7 @@ import java.time.temporal.ChronoUnit
  */
 object SpecialDates {
 
-    const val DEFAULT_SCHOOL = "福建信息职业技术学院"
+    const val DEFAULT_SCHOOL = "我的学校"
 
     /** 离毕业还有多少天（0=今天，负数=已过，null=未设置） */
     fun daysUntilGraduation(epochDay: Long, today: LocalDate = LocalDate.now()): Long? =

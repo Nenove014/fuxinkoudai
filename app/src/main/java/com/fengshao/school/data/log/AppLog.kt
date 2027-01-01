@@ -7,12 +7,15 @@ import java.io.File
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * 应用统一日志：
  * - 同时写 Android Logcat 与内部按天日志文件（files/logs/yyyy-MM-dd.log），进程被杀后仍可追溯当天记录。
  * - 任何业务模块都可以继续用 `Log.i(tag, msg)` 的习惯，通过导入别名接入（import ... AppLog as Log）。
  * - 附带全局未捕获异常记录，保证崩溃栈也会落到当天日志里。
+ * - 文件写入走单线程后台队列，避免主线程/生命周期回调里做磁盘 IO。
  */
 object AppLog {
 
@@ -20,9 +23,13 @@ object AppLog {
     private val timeFmt = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS")
     private val dayFmt = DateTimeFormatter.ofPattern("yyyy-MM-dd")
     private const val KEEP_DAYS = 7L
+    private const val MAX_LOG_BYTES_PER_DAY = 5L * 1024 * 1024
     private const val DEDUPE_WINDOW_MS = 2000L
     private val recentAt = HashMap<String, Long>()
     private val recentCount = HashMap<String, Int>()
+
+    private val fileQueue = LinkedBlockingQueue<String>(2048)
+    private val writerStarted = AtomicBoolean(false)
 
     @Volatile
     private var appContext: Context? = null
@@ -31,10 +38,13 @@ object AppLog {
         if (appContext != null) return
         val app = context.applicationContext
         appContext = app
+        ensureWriter()
         runCatching {
             val previous = Thread.getDefaultUncaughtExceptionHandler()
             Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
                 runCatching { e("Crash", "uncaught thread=${thread.name} msg=${throwable.message}", throwable) }
+                // 给后台写盘线程一点时间把崩溃日志落盘，再交回系统默认处理
+                runCatching { Thread.sleep(150) }
                 previous?.uncaughtException(thread, throwable)
             }
         }
@@ -49,6 +59,24 @@ object AppLog {
     fun logFileFor(date: LocalDate): File? = logDir()?.let { File(it, "${date.format(dayFmt)}.log") }
 
     fun todayFile(): File? = logFileFor(LocalDate.now())
+
+    private fun ensureWriter() {
+        if (!writerStarted.compareAndSet(false, true)) return
+        Thread({
+            while (true) {
+                val line = runCatching { fileQueue.take() }.getOrNull() ?: continue
+                runCatching {
+                    val f = todayFile() ?: return@runCatching
+                    // 单日日志文件上限 5MB：超限后丢弃后续文件写入（Logcat 仍正常输出）
+                    if (f.exists() && f.length() >= MAX_LOG_BYTES_PER_DAY) return@runCatching
+                    f.appendText(line, Charsets.UTF_8)
+                }
+            }
+        }, "AppLogWriter").apply {
+            isDaemon = true
+            start()
+        }
+    }
 
     private fun write(level: String, tag: String, msg: String, tr: Throwable?) {
         val priority = when (level) {
@@ -86,7 +114,9 @@ object AppLog {
             val note = if (repeat > 1) "（相同日志 2s 内重复第 $repeat 次）" else ""
             runCatching { AndroidLog.println(priority, tag, detail + note) }
             val line = "${LocalDateTime.now().format(timeFmt)} $level/$tag: $detail$note\n"
-            runCatching { todayFile()?.appendText(line, Charsets.UTF_8) }
+            ensureWriter()
+            // 队列满时丢弃本条，宁可丢日志也不阻塞调用线程
+            fileQueue.offer(line)
         }
     }
 

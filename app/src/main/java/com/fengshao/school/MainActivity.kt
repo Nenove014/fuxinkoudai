@@ -46,10 +46,6 @@ class MainActivity : ComponentActivity() {
 
     private val viewModel: MainViewModel by viewModels()
 
-    override fun attachBaseContext(newBase: android.content.Context) {
-        super.attachBaseContext(com.fengshao.school.i18n.AppLocale.wrap(newBase))
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         com.fengshao.school.data.log.AppLog.i("MainActivity", "onCreate action=${intent?.action} extras=${intent?.extras?.keySet()?.joinToString(",")}")
@@ -67,7 +63,6 @@ class MainActivity : ComponentActivity() {
         applyMaxRefreshRate()
         handleWidgetIntent(intent)
         com.fengshao.school.i18n.I18n.updateContext(this)
-        com.fengshao.school.i18n.DynamicTranslator.refresh(this)
         setContent {
             TimetableTheme {
                 AppRoot(viewModel)
@@ -111,7 +106,6 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         com.fengshao.school.data.log.AppLog.i("MainActivity", "onResume")
-        com.fengshao.school.i18n.DynamicTranslator.refresh(this)
         // 打开 App 即回写桌面 Widget（数据可能因同步/设置变化而过期）
         WidgetUpdater.requestUpdateAll(this)
         // 每次打开/回到前台静默检查更新（24 小时节流，失败 1 小时后才重试）：最新或失败不打扰，有新版本才弹窗
@@ -127,7 +121,6 @@ class MainActivity : ComponentActivity() {
             "elec" -> viewModel.setTab(1)
             "washer" -> viewModel.setTab(2)
             "profile" -> viewModel.setTab(3)
-            "dorm" -> viewModel.requestOpenDorm()
         }
         intent.removeExtra("goto")
         // 拼多多 / 淘宝取件码小组件：进 App 后立即拉起对应 App 身份码页
@@ -137,12 +130,17 @@ class MainActivity : ComponentActivity() {
             openPickupTarget(t)
             intent.removeExtra(WidgetClicks.EXTRA_OPEN_PICKUP)
         }
+        // 德育分 / 洞察 / 抖音 / 豆包等小组件：打开课程页并直接滑到对应抽屉栏
+        intent.getIntExtra(WidgetClicks.EXTRA_OPEN_DRAWER, -1).takeIf { it >= 0 }?.let { page ->
+            viewModel.requestOpenDrawer(page)
+            intent.removeExtra(WidgetClicks.EXTRA_OPEN_DRAWER)
+        }
         when (intent.action) {
             WidgetClicks.ACTION_OPEN_COURSE -> {
                 val key = intent.getStringExtra(WidgetClicks.EXTRA_COURSE_KEY)
                 if (!key.isNullOrBlank()) viewModel.openCourseFromWidget(key)
             }
-            com.fengshao.school.data.xuexitong.XuexitongNotifier.ACTION_OPEN_NOTICES ->
+            com.fengshao.school.data.notice.XuexitongNotifier.ACTION_OPEN_NOTICES ->
                 viewModel.requestOpenNotices()
             com.fengshao.school.notify.NoteReminders.ACTION_OPEN_NOTES ->
                 intent.getStringExtra(com.fengshao.school.notify.NoteReminders.EXTRA_COURSE)
@@ -168,7 +166,17 @@ private fun AppRoot(viewModel: MainViewModel) {
             src.isFile -> src
             else -> null
         }
-        file?.let { runCatching { BitmapFactory.decodeFile(it.absolutePath) }.getOrNull() }
+        file?.let { f ->
+            runCatching {
+                // 按屏幕尺寸降采样解码，避免全尺寸大图在首帧阻塞并占用大量内存
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeFile(f.absolutePath, bounds)
+                val maxDim = maxOf(bounds.outWidth, bounds.outHeight)
+                var sample = 1
+                while (maxDim / sample > 1600) sample *= 2
+                BitmapFactory.decodeFile(f.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample })
+            }.getOrNull()
+        }
     }
     val splashLive = remember(state.settings.splashVersion) {
         java.io.File(
